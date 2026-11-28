@@ -727,6 +727,24 @@ const MIGRACOES: (() => void)[] = [
   () => {
     db.exec("ALTER TABLE fichas ADD COLUMN guia TEXT NOT NULL DEFAULT ''");
   },
+  // 33: magias de D&D 3.5 de cada personagem (por servidor e jogador, como a ficha).
+  // tipo: conhecida (bardo e feiticeiro; no mago, o grimório), preparada, dominio (espaço extra do clérigo)
+  // e gasta (espaço que o bardo ou o feiticeiro usou no dia). usada: a preparada já foi lançada até o descanso.
+  () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS personagem_magias (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id  TEXT NOT NULL,
+        user_id   TEXT NOT NULL,
+        magia     TEXT NOT NULL,
+        nivel     INTEGER NOT NULL,
+        tipo      TEXT NOT NULL,
+        usada     INTEGER NOT NULL DEFAULT 0,
+        criada_em INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS personagem_magias_dono ON personagem_magias (guild_id, user_id);
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

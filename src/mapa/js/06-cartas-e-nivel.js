@@ -278,7 +278,7 @@ async function confirmarSubida() {
 $('subir-nivel').onclick = () => (ehDH() ? abrirSubirNivel() : abrirFichaGuiadaDnd(true));
 
 $('ver-cartas').onclick = () => { const p = estado.pecas.find((q) => q.id === selecionada); if (p && p.userId) abrirPrancheta(p.userId); };
-$('minhas-cartas').onclick = () => abrirPrancheta(estado.voce.id);
+$('minhas-cartas').onclick = () => (ehDH() ? abrirPrancheta(estado.voce.id) : abrirGrimorio(estado.voce.id));
 // Esc fecha a carta em destaque antes das janelas.
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('carta-zoom')) { e.preventDefault(); e.stopImmediatePropagation(); $('carta-zoom').remove(); } }, true);
 
@@ -288,7 +288,9 @@ function painelMeu() {
   if (!p) return;
   pintarAvatar($('meu-avatar'), p.nome, p.avatar, corDe(p));
   $('meu-nome').textContent = p.ficha ? p.nome : 'Personagem ainda não criado';
-  $('minhas-cartas').hidden = !(estado.campanha.sistema === 'dh' && p.ficha);
+  const magiasDnd = estado.campanha.sistema === 'dnd' && ehConjuradorDnd(p.ficha);
+  $('minhas-cartas').hidden = !((estado.campanha.sistema === 'dh' && p.ficha) || magiasDnd);
+  $('minhas-cartas').textContent = magiasDnd ? '✨ Minhas magias' : '🃏 Minhas cartas';
   $('subir-nivel').hidden = !(p.ficha && p.ficha.guia && Number(p.ficha.nivel) < (estado.campanha.sistema === 'dh' ? 10 : 20));
   if (!$('subir-nivel').hidden) $('subir-nivel').textContent = '⬆️ Nível ' + (Number(p.ficha.nivel) + 1);
   $('meu-sub').textContent = p.ficha ? [p.ficha.classe, p.ficha.nivel ? 'nível ' + p.ficha.nivel : ''].filter(Boolean).join(' · ') : 'Crie a ficha e escolha a foto';

@@ -1,4 +1,5 @@
 import { lerExperiencias, serializarExperiencias } from './daggerheart.ts';
+import { desserializarGraduacoes, serializarGraduacoes } from './dnd35.ts';
 
 // Ficha criada pelo jogador e personagens da biblioteca do mestre (NPCs e inimigos), vindos do site do mapa.
 // Os limites são os mesmos dos comandos do Discord (/dh ficha criar e /ficha criar).
@@ -55,6 +56,8 @@ export type FichaDnd = {
   pv_max: number; ca: number; bba: number; fort: number; ref: number; von: number; ini_extra: number;
   /** Escolhas da criação guiada (raça, classe, atributos sem ajuste, armadura...), em JSON, para reabrir a guia. */
   guia: string;
+  /** Graduações das perícias ("escalar:4,ouvir:2"); null = não mexer nas que já estão salvas. */
+  pericias: string | null;
 };
 
 /** As escolhas da criação guiada: só um objeto JSON pequeno (o resto é ignorado). */
@@ -116,8 +119,18 @@ export function validarFicha(sistema: Sistema, corpo: Record<string, unknown>) {
       von: inteiro(corpo, 'von', 'Vontade', 0, 30),
       ini_extra: inteiro(corpo, 'ini_extra', 'Iniciativa extra', -10, 30, 0),
       guia: guiaDaFicha(corpo.guia),
+      pericias: lerPericias(corpo.pericias),
     } as FichaDnd;
   });
+}
+
+/** Graduações vindas do mapa: só perícias conhecidas, de 1 a 43. */
+function lerPericias(v: unknown) {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string' || v.length > 1500) throw new Invalido('Perícias: lista grande demais.');
+  const g = desserializarGraduacoes(v);
+  for (const [id, n] of g) if (n > 43) g.set(id, 43);
+  return serializarGraduacoes(g);
 }
 
 const NOMES: Record<string, string> = {

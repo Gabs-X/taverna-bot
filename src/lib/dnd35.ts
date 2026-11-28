@@ -123,3 +123,28 @@ export function estadoVida(pv: number) {
   if (pv === 0) return '😵 **Incapacitado:** só uma ação padrão ou de movimento por rodada.';
   return '';
 }
+
+// ---------- Perícias de classe (Livro do Jogador, capítulo 3) ----------
+
+const CONHECIMENTOS = PERICIAS.filter((p) => p.id.startsWith('conhecimento-')).map((p) => p.id);
+const lista = (texto: string) => texto.split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Perícias de classe de cada classe básica (ids de PERICIAS). Falar Idioma fica de fora (não tem graduação aqui). */
+export const PERICIAS_DE_CLASSE: Record<string, string[]> = {
+  barbaro: lista('adestrar-animais, cavalgar, escalar, intimidacao, natacao, oficios, ouvir, saltar, sobrevivencia'),
+  bardo: [...lista('acrobacia, arte-da-fuga, atuacao, avaliacao, blefar, concentracao, decifrar-escrita, diplomacia, disfarces, equilibrio, escalar, esconder-se, furtividade, identificar-magia, natacao, obter-informacao, oficios, ouvir, prestidigitacao, profissao, saltar, sentir-motivacao, usar-instrumento-magico'), ...CONHECIMENTOS],
+  clerigo: lista('concentracao, conhecimento-arcano, conhecimento-historia, conhecimento-os-planos, conhecimento-religiao, cura, diplomacia, identificar-magia, oficios, profissao'),
+  druida: lista('adestrar-animais, cavalgar, concentracao, conhecimento-natureza, cura, diplomacia, identificar-magia, natacao, observar, oficios, ouvir, profissao, sobrevivencia'),
+  feiticeiro: lista('blefar, concentracao, conhecimento-arcano, identificar-magia, oficios, profissao'),
+  guerreiro: lista('adestrar-animais, cavalgar, escalar, intimidacao, natacao, oficios, saltar'),
+  ladino: lista('abrir-fechaduras, acrobacia, arte-da-fuga, atuacao, avaliacao, blefar, conhecimento-local, decifrar-escrita, diplomacia, disfarces, equilibrio, escalar, esconder-se, falsificacao, furtividade, intimidacao, natacao, observar, obter-informacao, oficios, operar-mecanismo, ouvir, prestidigitacao, procurar, profissao, saltar, sentir-motivacao, usar-cordas, usar-instrumento-magico'),
+  mago: [...lista('concentracao, decifrar-escrita, identificar-magia, oficios, profissao'), ...CONHECIMENTOS],
+  monge: lista('acrobacia, arte-da-fuga, atuacao, concentracao, conhecimento-arcano, conhecimento-religiao, diplomacia, equilibrio, escalar, esconder-se, furtividade, natacao, observar, oficios, ouvir, profissao, saltar, sentir-motivacao'),
+  paladino: lista('adestrar-animais, cavalgar, concentracao, conhecimento-nobreza-e-realeza, conhecimento-religiao, cura, diplomacia, oficios, profissao, sentir-motivacao'),
+  ranger: lista('adestrar-animais, cavalgar, concentracao, conhecimento-geografia, conhecimento-masmorras, conhecimento-natureza, cura, escalar, esconder-se, furtividade, natacao, observar, oficios, ouvir, procurar, profissao, saltar, sobrevivencia, usar-cordas'),
+};
+
+/** Graduação máxima: nível + 3 nas perícias de classe; metade (arredondada para baixo) nas outras. */
+export const graduacaoMaxima = (nivel: number, deClasse: boolean) => (deClasse ? nivel + 3 : Math.floor((nivel + 3) / 2));
+/** Pontos gastos: 1 por graduação nas de classe, 2 nas outras. */
+export const custoDasGraduacoes = (g: Map<string, number>, deClasse: (id: string) => boolean) => [...g].reduce((t, [id, n]) => t + n * (deClasse(id) ? 1 : 2), 0);

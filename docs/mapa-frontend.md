@@ -14,7 +14,7 @@ Este guia é para quem vai trabalhar **só na tela do mapa** (o site estilo Roll
 |---|---|---|
 | `src/mapa/pagina.html` | O **esqueleto** da página (HTML), com os marcadores `/*__ESTILO__*/` e `//__SCRIPT__` | **Sim** |
 | `src/mapa/estilo.css` | Todo o visual | **Sim** |
-| `src/mapa/js/NN-assunto.js` | O código, dividido por assunto (`01-base`, `02-mapa`, `03-barra-e-ferramentas`, `04-livro`, `05-janelas-e-ficha`, `06-cartas-e-nivel`, `07-mestre`, `08-sessao-e-chat`, `09-mesa`, `10-elementos-e-efeitos`, `11-selecao-e-cortina`, `12-ficha-dnd`) | **Sim** |
+| `src/mapa/js/NN-assunto.js` | O código, dividido por assunto (`01-base`, `02-mapa`, `03-barra-e-ferramentas`, `04-livro`, `05-janelas-e-ficha`, `06-cartas-e-nivel`, `07-mestre`, `08-sessao-e-chat`, `09-mesa`, `10-elementos-e-efeitos`, `11-selecao-e-cortina`, `12-ficha-dnd`, `13-grimorio`) | **Sim** |
 | `src/lib/paginaMapa.ts` | Junta as partes numa página só (um `<script>` só, na ordem do número): uma função de um arquivo vale nos outros | Não |
 | `src/recursos/mapa.ts` | Servidor HTTP do mapa: rotas da API, regras, quem vê o quê, espelho no Discord | Não (só ler para entender) |
 | `src/recursos/mapaTempoReal.ts` | Tempo real: SSE, pulso, efeitos com número, movimento ao vivo e o cache do estado (com gzip) | Não |
@@ -62,6 +62,7 @@ npm run mapa:demo
   - **Prancheta**: a de cada jogador vem em `pecas[].prancheta`, só para o dono e o mestre.
 - **Ficha guiada (Daggerheart)**: o passo a passo fica no `pagina.html` (`CLASSES_DH`, `ARMADURAS_T1` e `calcularGuia()`), com os números do livro: classes nas páginas 29 a 51, armaduras na 127, limiares na 115 e avanços na 24. As escolhas ficam guardadas em `fichas_dh.guia` (JSON), para reabrir a guia no mesmo ponto.
 - **Ficha guiada (D&D 3.5)**: `src/mapa/js/12-ficha-dnd.js` (`RACAS_DND`, `CLASSES_DND`, `ARMADURAS_DND` e `calcularDnd()`), com raça, classe, atributos (compra de pontos, matriz padrão ou 4d6 rolado pelo servidor em `ficha/rolar-atributos`), armadura/escudo e nível (aumentos nos níveis 4, 8...). Guarda em `fichas.guia`. Fichas antigas feitas à mão continuam abrindo no formulário. O bestiário de D&D é o do SRD em `src/lib/bestiarioDnd.ts` (Nível de Encontro do Livro do Mestre) e o descanso é a cura natural (1 PV por nível por noite, 2 com um dia de repouso). Demo: `DEMO_SISTEMA=dnd npm run mapa:demo`.
+- **Perícias e magias (D&D 3.5)**: a ficha guiada tem os passos Perícias (perícias de classe em `PERICIAS_DE_CLASSE`, no `src/lib/dnd35.ts`) e Magias (domínios do clérigo, magias conhecidas do bardo e do feiticeiro, grimório do mago). O grimório da sessão é o `13-grimorio.js` (rotas em `src/recursos/mapaMagias.ts`, tabela `personagem_magias`). O catálogo vem do Livro do Jogador: `pdftotext -enc UTF-8 livro.pdf livro.txt` e `node scripts/magias-dnd.ts livro.txt`, que grava `dados/magias/dnd.json` (fora do Git, tem os resumos do livro).
   - **Armas**: as tabelas do Nível 1 ficam em `ARMAS_PRIMARIAS` e `ARMAS_SECUNDARIAS` (livro p. 116 e 125). No formulário de ataque, escolher a arma preenche o traço, o dano (com a Proficiência) e o bônus.
   - **Subir de nível**: fica em `abrirSubirNivel()` (livro p. 24). O que é automático e os dois avanços do patamar vão para `guia.historico`, `guia.marcados`, `guia.extras` e `guia.cartasAvanco`. O servidor soma `cartasAvanco` às cartas extras do mestre.
 - **Layout**:

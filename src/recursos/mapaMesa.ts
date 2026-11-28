@@ -9,6 +9,7 @@ import { BESTIARIO_DND, casasDoTamanho, dificuldadeDoEncontro, nivelDeEncontro, 
 import { rolar } from '../lib/dados.ts';
 import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
 import { type Criatura } from '../lib/fichaMapa.ts';
+import { lerMagias, recuperarMagias, tratarMagias } from './mapaMagias.ts';
 import { aplicarDescanso, descansoDnd, medoDoDescanso, MOVIMENTOS_DESCANSO, validarArea, validarRelogio, type Area, type MovimentoDescanso } from '../lib/mesa.ts';
 
 /** O que o mapa.ts empresta para as rotas daqui. */
@@ -146,6 +147,8 @@ export function esquecerMesa(campanhaId: number) {
 
 /** GET: devolve a resposta, ou undefined se a rota não é daqui. */
 export function lerMesa(m: Mesa, acao: string): Resposta | undefined {
+  const magias = lerMagias(m, acao);
+  if (magias) return magias;
   if (acao === 'bestiario') {
     if (!m.souMestre) return erro(403, 'O bestiário é do mestre.');
     if (m.c.sistema === 'dnd') return ok({ lista: BESTIARIO_DND });
@@ -162,6 +165,10 @@ export function lerMesa(m: Mesa, acao: string): Resposta | undefined {
 /** POST: devolve a resposta, ou undefined se a rota não é daqui. */
 export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknown>): Promise<Resposta | undefined> {
   const { c, userId, souMestre } = m;
+
+  // ----- Grimório do D&D (mapaMagias.ts) -----
+  const magias = await tratarMagias(m, acao, b);
+  if (magias) return magias;
 
   // ----- Áreas de efeito: qualquer um desenha; o dono ou o mestre apaga -----
   if (acao === 'area') {
@@ -211,6 +218,7 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     if (c.sistema === 'dnd') {
       const r = descansoDnd({ nivel: Number(ficha.nivel), pv_atual: Number(ficha.pv_atual), pv_max: Number(ficha.pv_max) }, b.tipo === 'dia' ? 'dia' : 'noite');
       db.prepare('UPDATE fichas SET pv_atual = ? WHERE guild_id = ? AND user_id = ?').run(r.pv, c.guild_id, alvo);
+      recuperarMagias(c.guild_id, alvo);
       await m.falar(r.texto, { como: alvo, discord: true });
       registrarHistorico(c.guild_id, alvo, r.texto);
       m.avisar();

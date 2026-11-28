@@ -48,7 +48,30 @@ const DESC_ATRIBUTO = { forca: 'ataque e dano corpo a corpo', destreza: 'CA, Ref
 // Compra de pontos (Livro do Mestre): custo de cada valor, partindo de 8.
 const CUSTO_PONTOS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 6, 15: 8, 16: 10, 17: 13, 18: 16 };
 const MATRIZ_PADRAO = [15, 14, 13, 12, 10, 8];
-const PASSOS_DND = [{ k: 'raca', nome: 'Raça' }, { k: 'classe', nome: 'Classe' }, { k: 'atributos', nome: 'Atributos' }, { k: 'equipamento', nome: 'Equipamento' }, { k: 'nome', nome: 'Nome e nível' }];
+const CONJURADORES_DND = ['bardo', 'clerigo', 'druida', 'feiticeiro', 'mago', 'paladino', 'ranger'];
+/** Passos da guia: Perícias sempre; Magias só para quem conjura. */
+function passosDnd(g) {
+  const p = [{ k: 'raca', nome: 'Raça', f: passoRacaDnd }, { k: 'classe', nome: 'Classe', f: passoClasseDnd }, { k: 'atributos', nome: 'Atributos', f: passoAtributosDnd },
+    { k: 'equipamento', nome: 'Equipamento', f: passoEquipDnd }, { k: 'pericias', nome: 'Perícias', f: passoPericiasDnd }];
+  if (CONJURADORES_DND.includes(g.classe)) p.push({ k: 'magias', nome: 'Magias', f: passoMagiasDnd });
+  p.push({ k: 'nome', nome: 'Nome e nível', f: passoNomeDnd });
+  return p;
+}
+// Regras vindas do servidor: perícias (com as de classe), catálogo de magias do livro e tabelas de magias por dia.
+let regrasDnd = null;
+async function carregarRegrasDnd() {
+  if (!regrasDnd) { regrasDnd = await pegar('dnd/regras'); regrasDnd.magiaPorId = new Map(regrasDnd.magias.map((m) => [m.id, m])); }
+  return regrasDnd;
+}
+const bonusMagia = (valor, m) => { const mod = modDnd(valor); return m < 1 || mod < m ? 0 : Math.floor((mod - m) / 4) + 1; };
+/** Magias por dia (com as adicionais do atributo) e conhecidas no nível. */
+function tabelaMagiasDnd(classe, nivel, valorAtr) {
+  const t = regrasDnd && regrasDnd.tabelas[classe]; if (!t) return null;
+  const n = Math.max(1, Math.min(20, nivel)), base = t.base[n - 1];
+  const porDia = base.map((v, m) => (v === null ? null : valorAtr < 10 + m ? 0 : v + bonusMagia(valorAtr, m)));
+  let max = -1; base.forEach((v, m) => { if (v !== null) max = m; });
+  return { porDia, conhecidas: t.conhecidas ? t.conhecidas[n - 1] : null, max };
+}
 
 const modDnd = (v) => Math.floor((Number(v) - 10) / 2);
 const bbaDe = (tipo, n) => (tipo === 'boa' ? n : tipo === 'media' ? Math.floor((3 * n) / 4) : Math.floor(n / 2));
@@ -68,7 +91,24 @@ function novoGuiaDnd(p) {
     armadura: s.armadura || null, escudo: s.escudo || 'nenhum',
     extras: Object.assign({ pv: 0, ca: 0, iniAprimorada: false }, s.extras || {}),
     nome: (f && f.nome) || '', nivel: (f && f.nivel) || 1,
+    pericias: Object.fromEntries(String((f && f.pericias) || '').split(',').filter(Boolean).map((i) => { const [id, n] = i.split(':'); return [id, Number(n) || 0]; })),
+    dominios: Array.isArray(s.dominios) ? s.dominios.slice(0, 2) : [],
+    conhecidas: null, // carregadas do grimório ao abrir
   };
+}
+const ehDeClasse = (g, id) => !!(regrasDnd && g.classe && (regrasDnd.periciasDeClasse[g.classe] || []).includes(id));
+const custoPericias = (g) => Object.entries(g.pericias).reduce((t, [id, n]) => t + (Number(n) || 0) * (ehDeClasse(g, id) ? 1 : 2), 0);
+/** Magias conhecidas que a ficha pede (bardo, feiticeiro; o grimório do mago) e quantas faltam. */
+function faltaMagiasDnd(g, calc) {
+  if (!['bardo', 'feiticeiro', 'mago'].includes(g.classe) || !regrasDnd || !regrasDnd.temMagias) return { ok: true, texto: '' };
+  const tb = tabelaMagiasDnd(g.classe, calc.nivel, calc.atr[regrasDnd.atributoMagia[g.classe]] || 10), ids = g.conhecidas || [];
+  const nivelDe = (id) => ((regrasDnd.magiaPorId.get(id) || {}).classes || {})[g.classe];
+  if (g.classe === 'mago') {
+    const quer = Math.max(0, 3 + modDnd(calc.atr.inteligencia || 10)) + 2 * (calc.nivel - 1), tem = ids.filter((id) => nivelDe(id) > 0).length;
+    return { ok: tem >= Math.min(quer, 1), texto: `Grimório: ${tem} de ${quer} magias` };
+  }
+  const faltam = tb.conhecidas.reduce((t, q, m) => t + Math.max(0, q - ids.filter((id) => nivelDe(id) === m).length), 0);
+  return { ok: faltam === 0, texto: faltam ? `Faltam ${faltam} magias conhecidas` : 'Magias conhecidas' };
 }
 /** Tudo o que a ficha calcula a partir das escolhas. */
 function calcularDnd(g) {
@@ -110,17 +150,25 @@ function pendenciasDnd(g) {
   const c = calcularDnd(g), aum = Object.values(g.aumentos).reduce((t, v) => t + (Number(v) || 0), 0);
   const lista = [['Raça', !!g.raca], ['Classe', !!g.classe], ['Atributos', atributosOk(g)], ['Armadura e escudo', !!g.armadura], ['Nome', !!String(g.nome).trim()]];
   if (c.aumentos) lista.push([`${c.aumentos} aumento${c.aumentos > 1 ? 's' : ''} de atributo`, aum === c.aumentos]);
+  if (c.pericias !== null) { const gastos = custoPericias(g); lista.push([`Perícias (${gastos} de ${c.pericias} pontos)`, gastos <= c.pericias && gastos >= c.pericias - 1]); }
+  if (g.classe === 'clerigo') lista.push(['2 domínios', g.dominios.length === 2]);
+  const fm = faltaMagiasDnd(g, c); if (fm.texto) lista.push([fm.texto, fm.ok]);
   return lista;
 }
 
 /** D&D abre a ficha guiada; quem já tinha ficha feita à mão continua no formulário (para não perder nada). */
-function abrirFichaGuiadaDnd(subir) {
+async function abrirFichaGuiadaDnd(subir) {
   const p = minhaPeca(); if (!p) return;
   if (p.ficha && !p.ficha.guia && !subir) return abrirFichaLivre();
+  try { await carregarRegrasDnd(); } catch { return; }
   guiaDnd = novoGuiaDnd(p);
   if (subir) guiaDnd.nivel = Math.min(20, Number(p.ficha.nivel) + 1);
-  const pend = pendenciasDnd(guiaDnd), primeiro = pend.findIndex(([, ok]) => !ok);
-  passoDnd = subir ? PASSOS_DND.length - 1 : p.ficha ? 0 : Math.max(0, Math.min(PASSOS_DND.length - 1, primeiro < 0 ? 0 : primeiro));
+  if (p.ficha && CONJURADORES_DND.includes(guiaDnd.classe)) {
+    try { guiaDnd.conhecidas = (await pegar('magias/de/' + estado.voce.id)).linhas.filter((l) => l.tipo === 'conhecida').map((l) => l.magia); } catch { guiaDnd.conhecidas = []; }
+  }
+  if (!guiaDnd.conhecidas) guiaDnd.conhecidas = [];
+  const pend = pendenciasDnd(guiaDnd), primeiro = pend.findIndex(([, ok]) => !ok), total = passosDnd(guiaDnd).length;
+  passoDnd = subir ? total - 1 : p.ficha ? 0 : Math.max(0, Math.min(total - 1, primeiro < 0 ? 0 : primeiro));
   $('mf-titulo').textContent = subir ? `⬆️ ${p.nome} sobe para o nível ${guiaDnd.nivel}` : p.ficha ? '✏️ ' + p.nome : '✨ Crie o seu personagem';
   $('mf-sub').textContent = 'D&D 3.5 · ' + estado.campanha.nome + ' · a ficha se preenche sozinha conforme você escolhe';
   $('modal-ficha').querySelector('.caixa').classList.add('guia');
@@ -136,9 +184,12 @@ function desenharGuiaDnd() {
   const topo = el('div', 'guia-topo');
   const livre = el('button', 'trocar', '✍️ Prefiro preencher tudo à mão (multiclasse, raças de outros livros)'); livre.type = 'button'; livre.onclick = usarFormularioLivre;
   topo.append(livre); caixa.append(topo);
-  const passos = el('div', 'passos'), feito = [pend[0][1], pend[1][1], pend[2][1], pend[3][1], pend.slice(4).every(([, ok]) => ok)];
-  PASSOS_DND.forEach((ps, i) => {
-    const b = el('button', (i === passoDnd ? 'atual ' : '') + (feito[i] ? 'feito' : '')); b.type = 'button';
+  const lista = passosDnd(g); passoDnd = Math.min(passoDnd, lista.length - 1);
+  const okDe = (prefixo) => pend.filter(([n]) => n.startsWith(prefixo)).every(([, ok]) => ok);
+  const feitoK = { raca: pend[0][1], classe: pend[1][1], atributos: pend[2][1], equipamento: pend[3][1], pericias: okDe('Perícias'), magias: okDe('2 domínios') && okDe('Grimório') && okDe('Faltam') && okDe('Magias conhecidas'), nome: pend[4][1] && okDe('aumento') };
+  const passos = el('div', 'passos');
+  lista.forEach((ps, i) => {
+    const b = el('button', (i === passoDnd ? 'atual ' : '') + (feitoK[ps.k] ? 'feito' : '')); b.type = 'button';
     const nn = el('span', 'n'); nn.append(el('span', '', String(i + 1)));
     b.append(nn, document.createTextNode(ps.nome)); b.onclick = () => { passoDnd = i; desenharGuiaDnd(); };
     passos.append(b);
@@ -146,11 +197,11 @@ function desenharGuiaDnd() {
   caixa.append(passos);
   const corpo = el('div', 'guia-corpo'), passo = el('div', 'guia-passo');
   corpo.append(passo, resumoDnd(calc, pend)); caixa.append(corpo);
-  [passoRacaDnd, passoClasseDnd, passoAtributosDnd, passoEquipDnd, passoNomeDnd][passoDnd](passo, calc);
+  lista[passoDnd].f(passo, calc);
   const nav = el('div', 'guia-nav');
   if (passoDnd > 0) { const v = el('button', 'btn sec', '◀ Voltar'); v.type = 'button'; v.onclick = () => { passoDnd--; desenharGuiaDnd(); }; nav.append(v); }
   nav.append(el('span', 'esp'));
-  if (passoDnd < PASSOS_DND.length - 1) { const a = el('button', 'btn sec', 'Próximo ▶'); a.type = 'button'; a.onclick = () => { passoDnd++; desenharGuiaDnd(); }; nav.append(a); }
+  if (passoDnd < lista.length - 1) { const a = el('button', 'btn sec', 'Próximo ▶'); a.type = 'button'; a.onclick = () => { passoDnd++; desenharGuiaDnd(); }; nav.append(a); }
   const salvar = el('button', 'btn', '💾 Salvar personagem'); salvar.type = 'button'; salvar.onclick = () => salvarFichaDnd().catch(() => {});
   nav.append(salvar);
   passo.append(nav);
@@ -311,6 +362,92 @@ function passoEquipDnd(p, calc) {
   if (estado.livro) { const lv = el('button', 'btn sec', '📖 Abrir o livro de regras'); lv.type = 'button'; lv.style.marginTop = '10px'; lv.onclick = () => abrirLivro(); p.append(lv); }
 }
 
+function passoPericiasDnd(p, calc) {
+  const g = guiaDnd;
+  tituloPasso(p, 'Distribua as perícias', 'As perícias de classe (★) custam 1 ponto por graduação e vão até nível + 3; as outras custam 2 e vão até a metade. O bônus final soma o modificador do atributo.');
+  if (!g.classe) { p.append(el('p', 'ajuda', 'Escolha a classe primeiro.')); return; }
+  const gastos = custoPericias(g), bolsa = el('div', 'bolsa');
+  bolsa.append(el('small', '', 'Pontos:'), el('span', 'v' + (gastos > calc.pericias ? ' usado' : ''), `${gastos} / ${calc.pericias}`));
+  const so = el('label', 'contador'), ck = el('input'); ck.type = 'checkbox'; ck.checked = !!g._soClasse; ck.onchange = () => { g._soClasse = ck.checked; desenharGuiaDnd(); };
+  so.append(ck, el('span', '', 'Só as de classe'));
+  const zerar = el('button', 'btn sec', 'Zerar'); zerar.type = 'button'; zerar.onclick = () => { g.pericias = {}; desenharGuiaDnd(); };
+  bolsa.append(el('span', 'esp'), so, zerar); bolsa.querySelector('.esp').style.flex = '1';
+  p.append(bolsa);
+  const grade = el('div', 'pericias-guia');
+  for (const pr of regrasDnd.pericias) {
+    const classe = ehDeClasse(g, pr.id); if (g._soClasse && !classe) continue;
+    const n = Number(g.pericias[pr.id]) || 0, mod = modDnd(calc.atr[pr.atributo] || 10);
+    const linha = el('div', 'per' + (n ? ' tem' : '') + (classe ? ' classe' : ''));
+    const nome = el('span', 'nome', (classe ? '★ ' : '') + pr.nome); if (pr.treinada) nome.append(el('small', '', ' só treinada'));
+    const menos = el('button', '', '−'), mais = el('button', '', '+'); menos.type = mais.type = 'button';
+    menos.disabled = n <= 0; mais.disabled = n >= (classe ? calc.nivel + 3 : Math.floor((calc.nivel + 3) / 2)) || gastos + (classe ? 1 : 2) > calc.pericias;
+    menos.onclick = () => { g.pericias[pr.id] = n - 1; desenharGuiaDnd(); };
+    mais.onclick = () => { g.pericias[pr.id] = n + 1; desenharGuiaDnd(); };
+    const total = pr.treinada && !n ? '—' : sinal(n + mod);
+    linha.append(nome, el('small', 'atr', abreviarAtr(pr.atributo)), menos, el('b', '', String(n)), mais, el('span', 'total', total));
+    linha.title = `Graduação máxima ${classe ? calc.nivel + 3 : Math.floor((calc.nivel + 3) / 2)}` + (pr.treinada ? ' · não pode ser usada sem graduação' : '');
+    grade.append(linha);
+  }
+  p.append(grade);
+}
+
+function passoMagiasDnd(p, calc) {
+  const g = guiaDnd, R = regrasDnd;
+  const atr = R.atributoMagia[g.classe], tb = tabelaMagiasDnd(g.classe, calc.nivel, calc.atr[atr] || 10);
+  tituloPasso(p, 'Magias', `Sua magia depende de ${NOMES[atr]} (${calc.atr[atr] || 10}). Para lançar uma magia, o atributo precisa ser pelo menos 10 + o nível dela.`);
+  // Magias por dia
+  const pd = el('div', 'bolsa'); pd.append(el('small', '', 'Por dia:'));
+  tb.porDia.forEach((v, m) => { if (v !== null) pd.append(el('span', 'v', `${m === 0 ? 'T' : m + 'º'}: ${v}${g.classe === 'clerigo' && m > 0 ? '+1' : ''}`)); });
+  if (tb.max < 0) pd.append(el('small', '', g.classe === 'paladino' || g.classe === 'ranger' ? 'começa a conjurar no 4º nível' : '—'));
+  p.append(pd);
+  if (!R.temMagias) { p.append(el('p', 'ajuda', 'O catálogo de magias do livro ainda não está no servidor: o mestre precisa enviar o dados/magias/dnd.json. As escolhas de magia ficam para depois.')); return; }
+  if (g.classe === 'clerigo') {
+    p.append(el('div', 'rotulo-sec', `Domínios (escolha 2, ligados ao seu deus): ${g.dominios.length} de 2`));
+    const op = el('div', 'opcoes');
+    for (const d of R.dominios) {
+      const sel = g.dominios.includes(d.id), b = el('button', 'opcao' + (sel ? ' sel' : '')); b.type = 'button';
+      b.append(el('b', '', d.nome), el('small', '', d.deuses ? 'Deuses: ' + d.deuses : ''), el('small', '', d.poder.slice(0, 160) + (d.poder.length > 160 ? '…' : '')));
+      b.title = Object.entries(d.magias).map(([n, id]) => `${n}: ${(R.magiaPorId.get(id) || {}).nome || id}`).join(' · ');
+      b.onclick = () => { if (sel) g.dominios = g.dominios.filter((x) => x !== d.id); else if (g.dominios.length < 2) g.dominios.push(d.id); else aviso('Já são 2 domínios: tire um antes.', '', 2000); desenharGuiaDnd(); };
+      op.append(b);
+    }
+    p.append(op);
+  }
+  if (!['bardo', 'feiticeiro', 'mago'].includes(g.classe)) {
+    p.append(el('p', 'ajuda', 'Você prepara as magias todo dia escolhendo da lista inteira da sua classe. Faça isso na janela ✨ Magias, durante a sessão.'));
+    return;
+  }
+  const busca = el('input'); busca.type = 'search'; busca.placeholder = 'Buscar magia (nome ou efeito)'; busca.value = g._buscaMagia || '';
+  busca.oninput = () => { g._buscaMagia = busca.value; clearTimeout(busca._t); busca._t = setTimeout(() => { desenharGuiaDnd(); const b = document.querySelector('#mf-guia input[type=search]'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 250); };
+  p.append(busca);
+  const q = chaveClasse(g._buscaMagia || ''), nivelDe = (m) => m.classes[g.classe];
+  const mago = g.classe === 'mago';
+  if (mago) {
+    const quer = Math.max(0, 3 + modDnd(calc.atr.inteligencia || 10)) + 2 * (calc.nivel - 1);
+    p.append(el('p', 'ajuda', `Grimório: todos os truques, mais ${Math.max(0, 3 + modDnd(calc.atr.inteligencia || 10))} magias de 1º nível no começo e 2 a cada nível (${quer} no total até aqui). Pergaminhos e grimórios achados na aventura podem aumentar a lista.`));
+  }
+  for (let m = mago ? 1 : 0; m <= tb.max; m++) {
+    const lista = R.magias.filter((x) => nivelDe(x) === m);
+    const escolhidas = g.conhecidas.filter((id) => (R.magiaPorId.get(id) || { classes: {} }).classes[g.classe] === m);
+    const limite = tb.conhecidas ? tb.conhecidas[m] : null;
+    p.append(el('div', 'rotulo-sec', `${m === 0 ? 'Truques' : m + 'º nível'} · ${escolhidas.length}${limite !== null ? ' de ' + limite : ''} escolhida${escolhidas.length === 1 ? '' : 's'}`));
+    const chips = el('div', 'chips-magia');
+    for (const x of lista) {
+      if (q && !chaveClasse(x.nome + ' ' + x.resumo).includes(q) && !escolhidas.includes(x.id)) continue;
+      const sel = escolhidas.includes(x.id), b = el('button', 'chip-magia' + (sel ? ' sel' : ''), x.nome); b.type = 'button';
+      b.title = [x.resumo, x.escola, x.pagina ? 'Livro p. ' + x.pagina : ''].filter(Boolean).join(' · ');
+      b.onclick = () => {
+        if (sel) g.conhecidas = g.conhecidas.filter((id) => id !== x.id);
+        else if (limite !== null && escolhidas.length >= limite) return aviso(`No ${calc.nivel}º nível você conhece ${limite} magia${limite === 1 ? '' : 's'} de ${m === 0 ? 'nível 0' : m + 'º nível'}.`, '', 2500);
+        else g.conhecidas.push(x.id);
+        desenharGuiaDnd();
+      };
+      chips.append(b);
+    }
+    p.append(chips);
+  }
+}
+
 function passoNomeDnd(p, calc) {
   const g = guiaDnd;
   tituloPasso(p, 'Nome, nível e retrato', 'PV: o máximo do dado no 1º nível e a média nos seguintes (já com a Constituição). Rolou os PV na mesa? Ajuste a diferença abaixo.');
@@ -354,15 +491,22 @@ function passoNomeDnd(p, calc) {
 
 async function salvarFichaDnd() {
   const g = guiaDnd, calc = calcularDnd(g), pend = pendenciasDnd(g), faltando = pend.filter(([, ok]) => !ok).map(([n]) => n);
-  if (!g.classe || !String(g.nome).trim()) { aviso('Falta ' + (!g.classe ? 'escolher a classe' : 'o nome do personagem') + '.', 'erro'); passoDnd = !g.classe ? 1 : 4; return desenharGuiaDnd(); }
+  if (!g.classe || !String(g.nome).trim()) { aviso('Falta ' + (!g.classe ? 'escolher a classe' : 'o nome do personagem') + '.', 'erro'); passoDnd = !g.classe ? 1 : passosDnd(g).length - 1; return desenharGuiaDnd(); }
+  if (calc.pericias !== null && custoPericias(g) > calc.pericias) { aviso('Você gastou mais pontos de perícia do que tem.', 'erro'); passoDnd = 4; return desenharGuiaDnd(); }
   if (!atributosOk(g)) { aviso('Os atributos ainda não estão completos.', 'erro'); passoDnd = 2; return desenharGuiaDnd(); }
   const antes = minhaPeca() && minhaPeca().ficha;
   await post('ficha', {
     nome: g.nome.trim(), classe: CLASSES_DND[g.classe].nome, raca: g.raca ? RACAS_DND[g.raca].nome : '', nivel: calc.nivel,
     ...Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, Math.max(1, Math.min(50, calc.atr[a]))])),
     pv_max: Math.max(1, Math.min(999, calc.pv_max)), ca: Math.max(1, Math.min(80, calc.ca)), bba: calc.bba, fort: calc.fort, ref: calc.ref, von: calc.von, ini_extra: calc.ini_extra,
-    guia: JSON.stringify({ raca: g.raca, classe: g.classe, metodo: g.metodo, orcamento: g.orcamento, base: g.base, rolados: g.rolados, aumentos: g.aumentos, armadura: g.armadura, escudo: g.escudo, extras: g.extras }),
+    pericias: Object.entries(g.pericias).filter(([, n]) => Number(n) > 0).map(([id, n]) => `${id}:${n}`).join(','),
+    guia: JSON.stringify({ raca: g.raca, classe: g.classe, metodo: g.metodo, orcamento: g.orcamento, base: g.base, rolados: g.rolados, aumentos: g.aumentos, armadura: g.armadura, escudo: g.escudo, extras: g.extras, dominios: g.classe === 'clerigo' ? g.dominios : undefined }),
   });
+  if (['bardo', 'feiticeiro', 'mago'].includes(g.classe) && regrasDnd && regrasDnd.temMagias) {
+    const nivelDe = (id) => ((regrasDnd.magiaPorId.get(id) || {}).classes || {})[g.classe];
+    const ids = g.conhecidas.filter((id) => nivelDe(id) !== undefined && nivelDe(id) <= (tabelaMagiasDnd(g.classe, calc.nivel, 30) || {}).max && !(g.classe === 'mago' && nivelDe(id) === 0));
+    await post('magias/conhecidas', { ids }).catch(() => {});
+  }
   $('modal-ficha').hidden = true;
   const subiu = antes && Number(antes.nivel) < calc.nivel;
   aviso(faltando.length ? '💾 Salvo! Ainda falta: ' + faltando.join(', ') + '.' : subiu ? `⬆️ Nível ${calc.nivel}! PV ${calc.pv_max}, ataque base ${sinal(calc.bba)}.` : '💾 Personagem pronto!', faltando.length ? '' : 'ok', 6000);

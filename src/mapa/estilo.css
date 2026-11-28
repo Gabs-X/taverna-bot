@@ -688,6 +688,27 @@
   .opcoes-desc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .opcoes-desc button { position: relative; text-align: left; padding: 10px 12px; }
   .opcoes-desc button .n { position: absolute; top: 6px; right: 8px; background: var(--latao); color: #2b1a08; border-radius: 999px; padding: 1px 7px; font-weight: 900; font-size: 12px; }
+  /* ---------- Perícias e magias do D&D ---------- */
+  .pericias-guia { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 10px; }
+  .pericias-guia .per { display: grid; grid-template-columns: 1fr 32px 24px 22px 24px 34px; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; font-size: 13px; }
+  .pericias-guia .per.classe { background: rgba(217, 164, 65, .12); }
+  .pericias-guia .per.tem .nome { font-weight: 700; color: #4a2a0c; }
+  .pericias-guia .per small { color: var(--mudo); font-size: 10.5px; }
+  .pericias-guia .per b { text-align: center; font-family: var(--fonte-titulo); }
+  .pericias-guia .per .total { text-align: right; font-family: var(--fonte-titulo); font-weight: 700; color: #5a300a; }
+  .pericias-guia .per button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--borda); background: #fff8e6; cursor: pointer; font-weight: 700; padding: 0; }
+  .pericias-guia .per button:disabled { opacity: .35; cursor: default; }
+  .chips-magia { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 8px; }
+  .chip-magia { border: 1px solid #b08c55; background: rgba(255, 252, 240, .75); border-radius: 99px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; color: #4a2a0c; }
+  .chip-magia.sel { background: #2b5f8f; border-color: #1d4466; color: #fff; }
+  .mg-nivel { border-bottom: 1px dashed rgba(122, 82, 24, .35); padding-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .mg-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mg-cab h3 { margin: 4px 0; font-family: var(--fonte-titulo); font-size: 16px; color: #4a2a0c; }
+  .mg-cab .pips { display: inline-flex; gap: 3px; }
+  .mg-cab .pip { width: 12px; height: 12px; border-radius: 50%; background: #2b5f8f; box-shadow: 0 0 0 1px #1d4466; }
+  .mg-cab .pip.gasto { background: transparent; }
+  .bes.magia .num { font-style: italic; }
+  .mg-preparar select { flex: 1; }
   .bes-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 58vh; overflow-y: auto; padding-right: 4px; }
   .bes { border: 1px solid rgba(122, 82, 24, .45); border-radius: 12px; padding: 9px 11px; background: rgba(255, 248, 230, .55); color: #2b1a08; }
   .bes .cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
