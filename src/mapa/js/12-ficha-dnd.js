@@ -115,13 +115,15 @@ function detalhesDaFicha(f, s) {
     caExtra: Object.assign({ natural: 0, deflexao: 0 }, d.ca || {}),
     rd: d.rd || '', rm: Number(d.rm) || 0, naoLetal: Number(d.naoLetal) || 0, pvTemp: Number(d.pvTemp) || 0,
     habilidadesTexto: d.habilidades || '', notas: d.notas || '',
+    usos: d.usos || {}, formas: Array.isArray(d.formas) ? d.formas : [],
   };
 }
-/** O que vai para fichas.detalhes. */
-const detalhesParaSalvar = (g) => ({
+/** O que vai para fichas.detalhes (calc: a CA de toque e de surpreso, que o ataque no mapa usa). */
+const detalhesParaSalvar = (g, calc) => ({
   identidade: g.identidade, xp: g.xp, moedas: g.moedas, armas: g.armas, talentos: g.talentos, itens: g.itens,
   ca: { natural: g.caExtra.natural, deflexao: g.caExtra.deflexao, outros: Number(g.extras.ca) || 0 }, rd: g.rd, rm: g.rm,
-  naoLetal: g.naoLetal, pvTemp: g.pvTemp, habilidades: g.habilidadesTexto, notas: g.notas,
+  naoLetal: g.naoLetal, pvTemp: g.pvTemp, habilidades: g.habilidadesTexto, notas: g.notas, usos: g.usos, formas: g.formas,
+  calc: calc ? { toque: calc.caToque, surpresa: calc.caSurpresa } : undefined,
 });
 const temTalento = (g, id, escolha) => (g.talentos || []).filter((t) => t.id === id && (escolha === undefined || t.escolha === escolha)).length;
 const ehDeClasse = (g, id) => !!(regrasDnd && g.classe && (regrasDnd.periciasDeClasse[g.classe] || []).includes(id));
@@ -139,11 +141,13 @@ function faltaMagiasDnd(g, calc) {
   return { ok: faltam === 0, texto: faltam ? `Faltam ${faltam} magias conhecidas` : 'Magias conhecidas' };
 }
 /** Tudo o que a ficha calcula a partir das escolhas. */
-function calcularDnd(g) {
+/** ef: soma dos efeitos ativos na peça (Fúria, magias, condições, forma), como vem de somarEfeitosDnd. */
+function calcularDnd(g, ef) {
+  ef = ef || {};
   const n = Math.max(1, Math.min(20, Number(g.nivel) || 1)), r = RACAS_DND[g.raca], cl = CLASSES_DND[g.classe];
   const arm = ARMADURAS_DND[g.armadura || 'nenhuma'], esc = ESCUDOS_DND[g.escudo || 'nenhum'];
-  const atr = {};
-  for (const a of ATRIBUTOS_DND) atr[a] = (Number(g.base[a]) || 0) + ((r && r.aj[a]) || 0) + (Number(g.aumentos[a]) || 0);
+  const atr = {}, atrSemEfeito = {};
+  for (const a of ATRIBUTOS_DND) { atrSemEfeito[a] = (Number(g.base[a]) || 0) + ((r && r.aj[a]) || 0) + (Number(g.aumentos[a]) || 0); atr[a] = atrSemEfeito[a] + (Number(ef[a]) || 0); }
   const md = (a) => modDnd(atr[a] || 10);
   const pequeno = r && r.tam === 'Pequeno';
   const monge = g.classe === 'monge' && (g.armadura || 'nenhuma') === 'nenhuma' && (g.escudo || 'nenhum') === 'nenhum';
@@ -158,16 +162,18 @@ function calcularDnd(g) {
   const limites = limitesDeCarga(atr.forca || 10, pequeno);
   const carga = peso <= limites[0] ? 'leve' : peso <= limites[1] ? 'media' : peso <= limites[2] ? 'pesada' : 'acima';
   const cargaDes = carga === 'media' ? 3 : carga === 'leve' ? 99 : 1, cargaPen = carga === 'media' ? -3 : carga === 'leve' ? 0 : -6;
-  const desNaCA = Math.min(md('destreza'), arm.maxDes, cargaDes);
+  // Atordoado, cego, desprevenido...: perde o bônus de Destreza (a penalidade fica).
+  const desNaCA = Math.min(md('destreza'), arm.maxDes, cargaDes, ef.perdeDes ? 0 : 99);
   const penalidade = Math.min(armX.pen + escX.pen, cargaPen);
 
   // Classe de Armadura, com as partes (tabela 8-6).
   const partesCA = {
     armadura: arm.bonus, escudo: esc.bonus, destreza: desNaCA, tamanho: pequeno ? 1 : 0, natural: Number(g.caExtra && g.caExtra.natural) || 0,
     deflexao: Number(g.caExtra && g.caExtra.deflexao) || 0, monge: monge ? Math.max(0, md('sabedoria')) + Math.floor(n / 5) : 0, outros: Number(g.extras.ca) || 0,
+    efeitos: Number(ef.ca) || 0,
   };
   const ca = 10 + Object.values(partesCA).reduce((t, v) => t + v, 0);
-  const caToque = 10 + partesCA.destreza + partesCA.tamanho + partesCA.deflexao + partesCA.monge + partesCA.outros;
+  const caToque = 10 + partesCA.destreza + partesCA.tamanho + partesCA.deflexao + partesCA.monge + partesCA.outros + partesCA.efeitos;
   // Surpreso perde a Destreza (quem tem Esquiva sobrenatural não perde).
   const caSurpresa = tem('esq') ? ca : ca - Math.max(0, partesCA.destreza);
 
@@ -184,6 +190,9 @@ function calcularDnd(g) {
   let desloc = lento ? (base >= 9 ? 6 : 4.5) : base;
   if (g.classe === 'barbaro' && arm.tipo !== 'pesada' && carga !== 'pesada' && carga !== 'acima') desloc += 3;
   if (monge && carga === 'leve') desloc += 3 * Math.floor(n / 3);
+  desloc += Number(ef.desloc) || 0;
+  // PV a mais enquanto a Constituição está alta (Fúria, Vigor do Urso): 1 por nível a cada +1 no modificador.
+  const pvEfeito = cl ? n * (md('constituicao') - modDnd(atrSemEfeito.constituicao || 10)) : 0;
 
   // Perícias: graduação + atributo + raça + talentos + penalidade de armadura.
   const pericias = {};
@@ -193,19 +202,21 @@ function calcularDnd(g) {
     for (const [tal, lista] of Object.entries(PERICIAS_DO_TALENTO)) if (lista.includes(pr.id)) t += 2 * Math.min(1, temTalento(g, tal));
     t += 3 * temTalento(g, 'foco-em-pericia', pr.id);
     if (PERICIAS_PENALIDADE.includes(pr.id)) t += penalidade * (pr.id === 'natacao' ? 2 : 1);
+    t += Number(ef.pericias) || 0;
     pericias[pr.id] = { grad, total: t, usavel: !pr.treinada || grad > 0 };
   }
 
   // Ataques de cada arma (e o desarmado do monge).
   const armas = [...(g.armas || [])];
   if (g.classe === 'monge' && !armas.some((x) => x.arma === 'desarmado')) armas.unshift({ arma: 'desarmado', bonus: 0, obra: false, nome: '' });
-  const ataques = bba === null ? [] : armas.map((x) => ataqueDnd(g, x, { bba, md, pequeno, n, halfling })).filter(Boolean);
+  const ataques = bba === null ? [] : armas.map((x) => ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef })).filter(Boolean);
+  const res = Number(ef.resistencias) || 0;
 
   return {
-    nivel: n, atr, ca, caToque, caSurpresa, partesCA, pv_max: pv, bba,
-    fort: cl ? resBase(cl.boas.includes('fort'), n) + halfling + 2 * Math.min(1, temTalento(g, 'fortitude-maior')) + graca : null,
-    ref: cl ? resBase(cl.boas.includes('ref'), n) + halfling + 2 * Math.min(1, temTalento(g, 'reflexos-rapidos')) + graca : null,
-    von: cl ? resBase(cl.boas.includes('von'), n) + halfling + 2 * Math.min(1, temTalento(g, 'vontade-de-ferro')) + graca : null,
+    nivel: n, atr, ca, caToque, caSurpresa, partesCA, pv_max: pv, pvEfeito, bba,
+    fort: cl ? resBase(cl.boas.includes('fort'), n) + halfling + 2 * Math.min(1, temTalento(g, 'fortitude-maior')) + graca + res + (Number(ef.fort) || 0) : null,
+    ref: cl ? resBase(cl.boas.includes('ref'), n) + halfling + 2 * Math.min(1, temTalento(g, 'reflexos-rapidos')) + graca + res + (Number(ef.ref) || 0) : null,
+    von: cl ? resBase(cl.boas.includes('von'), n) + halfling + 2 * Math.min(1, temTalento(g, 'vontade-de-ferro')) + graca + res + (Number(ef.von) || 0) : null,
     ini_extra: 4 * Math.min(1, temTalento(g, 'iniciativa-aprimorada')),
     agarrar: bba === null ? null : bba + md('forca') + (pequeno ? -4 : 0) + 4 * Math.min(1, temTalento(g, 'agarrar-aprimorado')),
     pericias: cl ? porNivel * 4 + porNivel * (n - 1) : null, periciasTotais: pericias,
@@ -218,28 +229,37 @@ function calcularDnd(g) {
   };
 }
 /** Bônus de ataque (com os ataques extras do bônus base alto), dano e decisivo de uma arma. */
-function ataqueDnd(g, x, { bba, md, pequeno, n, halfling }) {
-  const a = ARMA_DND.get(x.arma); if (!a) return null;
-  const perto = corpoACorpo(a), arremesso = /arremesso/.test(a.uso) || a.uso === 'funda';
+function ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef }) {
+  ef = ef || {};
+  // Armas naturais (mordida, garra de licantropo ou de forma selvagem): dano e decisivo escritos na ficha.
+  const a = x.arma === 'natural'
+    ? { id: 'natural-' + chaveClasse(x.nome || 'ataque').replace(/\s+/g, '-'), nome: x.nome || 'Ataque natural', grupo: 'natural', uso: 'natural', danoP: x.dano || '1d4', danoM: x.dano || '1d4', decisivo: x.decisivo || 'x2', distancia: 0, peso: 0, tipo: 'Natural' + (x.secundaria ? ' (secundário)' : '') }
+    : ARMA_DND.get(x.arma);
+  if (!a) return null;
+  const natural = a.grupo === 'natural';
+  const perto = natural || corpoACorpo(a), arremesso = /arremesso/.test(a.uso) || a.uso === 'funda';
   const acuidade = perto && armaLeve(a) && temTalento(g, 'acuidade-com-arma') && md('destreza') > md('forca');
   const atrAtq = perto ? (acuidade ? md('destreza') : md('forca')) : md('destreza');
   const magia = Number(x.bonus) || 0;
-  const sabe = sabeUsarArma(g, a);
+  const sabe = natural || sabeUsarArma(g, a);
   const foco = Math.min(1, temTalento(g, 'foco-em-arma', a.id)) + Math.min(1, temTalento(g, 'foco-em-arma-maior', a.id));
-  const atq = bba + atrAtq + (pequeno ? 1 : 0) + (magia || (x.obra ? 1 : 0)) + foco + (sabe ? 0 : -4) + (halfling && arremesso ? 1 : 0);
-  // Ataques extras: +6/+1, +11/+6/+1... (o monge desarmado usa o mesmo bônus base).
-  const seq = [atq]; for (let b = bba - 5; b > 0 && seq.length < 4; b -= 5) seq.push(atq - (bba - b));
+  const atqEfeitos = (Number(ef.ataque) || 0) + (Number(perto ? ef.ataqueCorpo : ef.ataqueDist) || 0);
+  // Ataque natural secundário: −5 no ataque e metade da Força no dano.
+  const atq = bba + atrAtq + (pequeno ? 1 : 0) + (magia || (x.obra ? 1 : 0)) + foco + (sabe ? 0 : -4) + (halfling && arremesso ? 1 : 0) + atqEfeitos + (natural && x.secundaria ? -5 : 0);
+  // Ataques extras: +6/+1, +11/+6/+1... (armas naturais atacam uma vez cada no ataque total).
+  const seq = [atq]; if (!natural) for (let b = bba - 5; b > 0 && seq.length < 4; b -= 5) seq.push(atq - (bba - b));
   let dado = (pequeno ? a.danoP : a.danoM).split('/')[0];
   if (a.id === 'desarmado' && g.classe === 'monge') dado = danoMonge(n, pequeno);
   const forca = md('forca');
   let danoMod = 0;
-  if (perto || arremesso) danoMod = duasMaos(a) && forca > 0 ? Math.floor(forca * 1.5) : forca;
+  if (natural) danoMod = x.secundaria ? Math.floor(forca / 2) : forca;
+  else if (perto || arremesso) danoMod = duasMaos(a) && forca > 0 ? Math.floor(forca * 1.5) : forca;
   else if (a.uso === 'arco') danoMod = Math.min(0, forca);
-  danoMod += magia + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma', a.id)) + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma-maior', a.id));
+  danoMod += magia + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma', a.id)) + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma-maior', a.id)) + (Number(ef.dano) || 0);
   const decisivo = temTalento(g, 'sucesso-decisivo-aprimorado', a.id) ? dobrarAmeaca(a.decisivo) : a.decisivo;
   return {
-    id: a.id, nome: (x.nome || a.nome) + (magia ? ` +${magia}` : x.obra ? ' (obra-prima)' : ''), base: a, atq, sequencia: seq.map(sinal).join('/'),
-    dano: dado === '—' ? '—' : dado + (danoMod ? sinal(danoMod) : ''), dadoDano: dado, danoMod, decisivo, distancia: a.distancia, tipo: a.tipo, sabe, perto, notas: x.notas || '',
+    id: a.id, nome: (x.nome || a.nome) + (magia ? ` +${magia}` : x.obra ? ' (obra-prima)' : ''), base: a, atq, sequencia: seq.map(sinal).join('/'), seqNumeros: seq,
+    dano: dado === '—' ? '—' : dado + (danoMod ? sinal(danoMod) : '') + (x.extra ? ' + ' + x.extra : ''), dadoDano: dado, danoMod, extra: x.extra || '', decisivo, distancia: a.distancia, tipo: a.tipo, sabe, perto, natural, duasMaos: duasMaos(a), notas: x.notas || '',
   };
 }
 /** Sucesso Decisivo Aprimorado dobra a margem de ameaça: x2 vira 19-20, 19-20 vira 17-20, 18-20 vira 15-20. */
@@ -652,7 +672,7 @@ async function salvarFichaDnd() {
     ...Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, Math.max(1, Math.min(50, calc.atr[a]))])),
     pv_max: Math.max(1, Math.min(999, calc.pv_max)), ca: Math.max(1, Math.min(80, calc.ca)), bba: calc.bba, fort: calc.fort, ref: calc.ref, von: calc.von, ini_extra: calc.ini_extra,
     pericias: Object.entries(g.pericias).filter(([, n]) => Number(n) > 0).map(([id, n]) => `${id}:${n}`).join(','),
-    detalhes: detalhesParaSalvar(g),
+    detalhes: detalhesParaSalvar(g, calc),
     guia: JSON.stringify({ raca: g.raca, classe: g.classe, metodo: g.metodo, orcamento: g.orcamento, base: g.base, rolados: g.rolados, aumentos: g.aumentos, armadura: g.armadura, escudo: g.escudo, extras: g.extras, dominios: g.classe === 'clerigo' ? g.dominios : undefined }),
   });
   if (['bardo', 'feiticeiro', 'mago'].includes(g.classe) && regrasDnd && regrasDnd.temMagias) {

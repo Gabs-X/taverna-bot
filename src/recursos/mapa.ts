@@ -10,6 +10,7 @@ import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
 import { modificador } from '../lib/dnd35.ts';
 import { dimensoesNevoa, gravarNevoa, lerNevoa, MAX_CASAS_NEVOA, nevoaToda, pecaNaNevoa, pintarNevoa, revelarRaio } from '../lib/nevoa.ts';
 import { esquecerMesa, estadoDaMesa, lerMesa, registrarHistorico, tratarMesa, type Mesa } from './mapaMesa.ts';
+import { comecarTurno, tratarCombateDnd, type CtxCombate } from './mapaCombateDnd.ts';
 import {
   apagarImagem, arquivoLivro, assinarArquivo, assinarCarta, cartaPublica, ENDERECO, gravarCorpo, imagemPublica, infoLivro, LIMITE_IMAGEM_PECA, LIMITE_LIVRO, PASTA,
   PASTA_LIVROS, PORTA, salvarImagem, segredo, SEGURO, servirCarta, servirImagem, servirLivro, servirZipMine, temImagensDeCartas,
@@ -730,6 +731,27 @@ function revelarVisao(c: Campanha, p: { user_id: string | null; x: number; y: nu
   return true;
 }
 
+/** O que o combate do D&D 3.5 (mapaCombateDnd.ts) usa do mapa. */
+const ROTAS_COMBATE_DND = /^(combate\/(ataque-dnd|expulsar|furia)|efeito\/(novo|tirar))$/;
+function combateDe(c: Campanha, userId: string, souMestre: boolean): CtxCombate {
+  const pecaPorId = (id: number) => db.prepare('SELECT * FROM mapa_pecas WHERE id = ? AND campanha_id = ?').get(id, c.id) as Peca | undefined;
+  return {
+    c, userId, souMestre,
+    autor: (u) => autorDe(c, u),
+    chat: (autor, tipo, texto, resultado, pecaId) => gravarChat(c, userId, autor, tipo, texto.slice(0, LIMITE_TEXTO), resultado, false, true, pecaId),
+    ficha: (u) => fichaDe(c, u),
+    criatura: (id) => criaturaPorId(c, id),
+    peca: pecaPorId,
+    pecas: () => pecasDaCena(c, mapaDe(c.id)),
+    aplicarDano: (alvo, dano) => {
+      const p = pecaPorId(alvo.id); if (!p) return null;
+      return aplicarDano(c, p, p.criatura_id ? criaturaPorId(c, p.criatura_id) : undefined, p.user_id ? fichaDe(c, p.user_id) : undefined, dano);
+    },
+    grade: () => mapaDe(c.id).grade,
+    avisar: () => avisar(c.id, 'estado'),
+  };
+}
+
 /** O que as rotas do mapaMesa.ts usam do mapa. */
 function mesaDe(c: Campanha, userId: string, souMestre: boolean): Mesa {
   return {
@@ -988,6 +1010,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+
+  if (ROTAS_COMBATE_DND.test(acao)) {
+    const r = await tratarCombateDnd(combateDe(c, userId, souMestre), acao, await lerJson<Record<string, unknown>>(req, 8_000));
+    if (r) return json(res, r.status, r.corpo);
+  }
 
   if (ROTAS_MESA.test(acao)) {
     const r = await tratarMesa(mesaDe(c, userId, souMestre), acao, await lerJson<Record<string, unknown>>(req, 8_000));
@@ -1425,6 +1452,8 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
       const pecas = pecasDaCena(c, m).filter((q) => q.iniciativa !== null);
       const { vez, rodada } = proximoTurno(ordenarIniciativa(pecas).map((p) => p.id), m.vez, m.rodada);
       db.prepare('UPDATE mapas SET vez = ?, rodada = ? WHERE campanha_id = ?').run(vez, rodada, c.id);
+      // D&D 3.5: os efeitos de quem começa o turno perdem uma rodada.
+      if (vez) await comecarTurno(combateDe(c, userId, souMestre), vez);
     }
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
@@ -1436,6 +1465,7 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     if (!p) return json(res, 404, { erro: 'Peça não encontrada.' });
     db.prepare('UPDATE mapas SET vez = ? WHERE campanha_id = ?').run(p.id, c.id);
     if (c.sistema === 'dh') db.prepare('UPDATE mapa_pecas SET agiu = 1 WHERE id = ?').run(p.id);
+    else await comecarTurno(combateDe(c, userId, souMestre), p.id);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }

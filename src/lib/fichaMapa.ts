@@ -1,4 +1,5 @@
 import { lerExperiencias, serializarExperiencias } from './daggerheart.ts';
+import { limparMods } from './combateDnd.ts';
 import { desserializarGraduacoes, serializarGraduacoes } from './dnd35.ts';
 
 // Ficha criada pelo jogador e personagens da biblioteca do mestre (NPCs e inimigos), vindos do site do mapa.
@@ -80,7 +81,18 @@ export function validarDetalhes(entrada: unknown) {
     identidade: { ...Object.fromEntries(CAMPOS_IDENTIDADE.map((k) => [k, str(id[k], 40)])), idiomas: str(id.idiomas, 200) },
     xp: int(d.xp, 0, 10_000_000),
     moedas: { pc: int(mo.pc, 0, 9_999_999), pp: int(mo.pp, 0, 9_999_999), po: int(mo.po, 0, 9_999_999), pl: int(mo.pl, 0, 9_999_999) },
-    armas: arr(d.armas, 8).map((a) => ({ arma: str(a.arma, 40), nome: str(a.nome, 40), bonus: int(a.bonus, 0, 5), obra: !!a.obra, notas: str(a.notas, 80) })).filter((a) => a.arma),
+    // Armas da tabela ou naturais (mordida, garra: dano e decisivo escritos), com dano extra que não multiplica no crítico (1d6 de fogo).
+    armas: arr(d.armas, 10).map((a) => ({
+      arma: str(a.arma, 40), nome: str(a.nome, 40), bonus: int(a.bonus, 0, 5), obra: !!a.obra, notas: str(a.notas, 80),
+      dano: DANO.test(str(a.dano, 20).replace(/\s/g, '')) ? str(a.dano, 20).replace(/\s/g, '').toLowerCase() : '',
+      decisivo: /^(\d{1,2}-20\/)?x\d$/i.test(str(a.decisivo, 12)) ? str(a.decisivo, 12) : '',
+      extra: DANO.test(str(a.extra, 20).replace(/\s/g, '').replace(/[a-zà-ú]+$/i, '')) ? str(a.extra, 30) : '',
+      secundaria: !!a.secundaria,
+    })).filter((a) => a.arma),
+    // Usos por dia já gastos (fúria, expulsar...), CA de toque e surpreso calculadas (o ataque usa) e formas (licantropo, forma selvagem).
+    usos: Object.fromEntries(Object.entries(obj(d.usos)).slice(0, 12).map(([k, n]) => [str(k, 30), int(n, 0, 99)])),
+    calc: { toque: int(obj(d.calc).toque, 0, 99), surpresa: int(obj(d.calc).surpresa, 0, 99) },
+    formas: arr(d.formas, 4).map((f) => ({ nome: str(f.nome, 30), mods: limparMods(f.mods), rd: str(f.rd, 30) })).filter((f) => f.nome),
     talentos: arr(d.talentos, 40).map((t) => ({ id: str(t.id, 60), escolha: str(t.escolha, 40) })).filter((t) => t.id),
     itens: arr(d.itens, 80).map((i) => ({ nome: str(i.nome, 60), qtd: int(i.qtd ?? 1, 0, 9999), peso: num(i.peso, 0, 1000) })).filter((i) => i.nome),
     ca: { natural: int(ca.natural, -10, 30), deflexao: int(ca.deflexao, -10, 30), outros: int(ca.outros, -10, 30) },

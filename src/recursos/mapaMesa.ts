@@ -148,7 +148,38 @@ export function estadoDaMesa(m: Pick<Mesa, 'c' | 'userId' | 'souMestre'>) {
     pedidosMusica: souMestre ? (pedidos.get(c.id) ?? []) : (pedidos.get(c.id) ?? []).filter((p) => p.userId === userId),
     roteiro: souMestre ? (db.prepare('SELECT * FROM campanha_roteiro WHERE campanha_id = ? ORDER BY ordem, id').all(c.id) as Record<string, unknown>[]).map((r) => ({ ...r, feito: !!r.feito })) : [],
     temBestiario: souMestre && (c.sistema === 'dnd' || bestiario().length > 0),
+    efeitos: c.sistema === 'dnd' ? efeitosDaCampanha(c.id) : {},
   };
+}
+
+// ---------- Efeitos do D&D 3.5 nas peças ----------
+
+export type EfeitoSalvo = { id: number; peca_id: number; efeito: string; nome: string; icone: string; mods: Record<string, unknown>; nota: string; rodadas: number | null };
+/** Os efeitos de cada peça da campanha (para a página e para as contas do ataque). */
+export function efeitosDaCampanha(campanhaId: number) {
+  const por: Record<number, EfeitoSalvo[]> = {};
+  for (const r of db.prepare('SELECT id, peca_id, efeito, nome, icone, mods, nota, rodadas FROM peca_efeitos WHERE campanha_id = ? ORDER BY id').all(campanhaId) as (Omit<EfeitoSalvo, 'mods'> & { mods: string })[]) {
+    let mods = {};
+    try { mods = JSON.parse(r.mods); } catch {}
+    (por[r.peca_id] ??= []).push({ ...r, mods });
+  }
+  return por;
+}
+export function novoEfeito(campanhaId: number, pecaId: number, e: { efeito: string; nome: string; icone: string; mods: object; nota: string; rodadas: number | null }) {
+  // O mesmo efeito na mesma peça não acumula: renova a duração.
+  db.prepare('DELETE FROM peca_efeitos WHERE campanha_id = ? AND peca_id = ? AND efeito = ? AND nome = ?').run(campanhaId, pecaId, e.efeito, e.nome);
+  db.prepare('INSERT INTO peca_efeitos (campanha_id, peca_id, efeito, nome, icone, mods, nota, rodadas, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    campanhaId, pecaId, e.efeito, e.nome.slice(0, 40), e.icone.slice(0, 8), JSON.stringify(e.mods), e.nota.slice(0, 200), e.rodadas, Date.now(),
+  );
+}
+/** Usos por dia (Fúria, expulsar...) guardados nos detalhes da ficha; voltam a zero no descanso de 8 horas. */
+export function zerarUsosDoDia(guildId: string, userId: string) {
+  const f = db.prepare('SELECT detalhes FROM fichas WHERE guild_id = ? AND user_id = ?').get(guildId, userId) as { detalhes: string } | undefined;
+  if (!f) return;
+  let d: Record<string, unknown> = {};
+  try { d = JSON.parse(f.detalhes || '{}'); } catch {}
+  d.usos = {};
+  db.prepare('UPDATE fichas SET detalhes = ? WHERE guild_id = ? AND user_id = ?').run(JSON.stringify(d), guildId, userId);
 }
 
 /** Peças apagadas, cenas trocadas: limpa o que fica em memória quando a campanha some. */
@@ -233,6 +264,9 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
       const r = descansoDnd({ nivel: Number(ficha.nivel), pv_atual: Number(ficha.pv_atual), pv_max: Number(ficha.pv_max) }, b.tipo === 'dia' ? 'dia' : 'noite');
       db.prepare('UPDATE fichas SET pv_atual = ? WHERE guild_id = ? AND user_id = ?').run(r.pv, c.guild_id, alvo);
       recuperarMagias(c.guild_id, alvo);
+      // 8 horas de descanso: os usos por dia voltam e a fadiga passa.
+      zerarUsosDoDia(c.guild_id, alvo);
+      db.prepare("DELETE FROM peca_efeitos WHERE campanha_id = ? AND efeito = 'fatigado' AND peca_id IN (SELECT id FROM mapa_pecas WHERE campanha_id = ? AND user_id = ?)").run(c.id, c.id, alvo);
       await m.falar(r.texto, { como: alvo, discord: true });
       registrarHistorico(c.guild_id, alvo, r.texto);
       m.avisar();

@@ -134,6 +134,7 @@ function painelMesaExtra() {
   $('imprimir-ficha').hidden = !(p && p.ficha);
   $('ficha-completa').hidden = !(p && p.ficha && !ehDH());
   atualizarFichaDnd();
+  painelEfeitosDnd();
   $('descansar').hidden = !(p && p.ficha);
   animarGifs();
   estado._carregou = true;

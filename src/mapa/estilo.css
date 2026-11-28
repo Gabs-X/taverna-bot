@@ -688,6 +688,16 @@
   .opcoes-desc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .opcoes-desc button { position: relative; text-align: left; padding: 10px 12px; }
   .opcoes-desc button .n { position: absolute; top: 6px; right: 8px; background: var(--latao); color: #2b1a08; border-radius: 999px; padding: 1px 7px; font-weight: 900; font-size: 12px; }
+  /* ---------- Combate do D&D ---------- */
+  .fd-efeitos { grid-column: 1 / -1; }
+  .fd-efeito { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dashed rgba(122, 82, 24, .25); }
+  .fd-efeito small { flex: 1; color: var(--mudo); }
+  .efeitos-peca { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .tag-efeito { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: rgba(43, 95, 143, .15); border: 1px solid rgba(43, 95, 143, .4); }
+  .ad-corpo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .ad-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 10px; }
+  .ad-corpo .contador input[type=number] { padding: 3px 5px; }
+
   /* ---------- Ficha completa e passos novos do D&D ---------- */
   .fd { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 8px; max-height: 66vh; overflow-y: auto; padding-right: 4px; }
   .fd-sec { border: 1px solid rgba(122, 82, 24, .4); border-radius: 10px; padding: 8px 10px; background: rgba(255, 248, 230, .55); display: flex; flex-direction: column; gap: 6px; }

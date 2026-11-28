@@ -15,7 +15,7 @@ function fichaCalculadaDnd(p) {
     if (g.raca) for (const [a, v] of Object.entries(RACAS_DND[g.raca].aj)) g.base[a] -= v;
     g.armadura = 'nenhuma';
   }
-  const calc = calcularDnd(g);
+  const calc = calcularDnd(g, somarEfeitosDnd(efeitosDaPeca(p.id)));
   if (!f.guia) Object.assign(calc, { pv_max: Number(f.pv_max), ca: Number(f.ca), bba: Number(f.bba), fort: Number(f.fort), ref: Number(f.ref), von: Number(f.von), ini_extra: Number(f.ini_extra) || 0 });
   return { g, calc };
 }
@@ -43,6 +43,7 @@ function desenharFichaDnd() {
   const I = g.identidade;
   $('fd-sub').textContent = [f.raca, `${f.classe} ${f.nivel}`, I.tendencia, I.divindade && 'devoto de ' + I.divindade, I.jogador && 'jogador: ' + I.jogador].filter(Boolean).join(' · ');
   const sec = (titulo, cls) => { const s = el('section', 'fd-sec ' + (cls || '')); s.append(el('h3', '', titulo)); corpo.append(s); return s; };
+  secaoEfeitosDnd(corpo, p, g, calc);
   const rolavel = (rot, valor, cmd, extra) => { const b = el('button', 'fd-rol'); b.type = 'button'; b.append(el('span', '', rot), el('b', '', typeof valor === 'number' ? sinal(valor) : valor)); if (extra) b.append(el('small', '', extra)); b.onclick = () => rolar(cmd); return b; };
 
   // Atributos
@@ -92,7 +93,11 @@ function desenharFichaDnd() {
     l.append(el('b', '', a.nome), el('small', '', [a.perto ? 'corpo a corpo' : 'à distância', a.distancia ? `incremento ${a.distancia} m` : '', a.tipo, `decisivo ${a.decisivo}`, a.sabe ? '' : 'sem proficiência (−4)', a.notas].filter(Boolean).join(' · ')));
     const bt = el('div', 'fd-linha');
     bt.append(rolavel('Ataque', a.sequencia, d20(a.atq, 'Ataque · ' + a.nome)));
-    if (a.dadoDano !== '—') bt.append(rolavel('Dano', a.dano, `/r ${a.dadoDano}${a.danoMod ? sinal(a.danoMod) : ''} # Dano · ${a.nome}`));
+    if (a.dadoDano !== '—') bt.append(rolavel('Dano', a.dano, `/r ${a.dadoDano}${a.danoMod ? sinal(a.danoMod) : ''}${/^\d+d\d+/.test(a.extra) ? '+' + /^\d+d\d+/.exec(a.extra)[0] : ''} # Dano · ${a.nome}`));
+    if (p.meu && selecionada && selecionada !== p.id) {
+      const alvo = estado.pecas.find((q) => q.id === selecionada);
+      if (alvo) { const at = el('button', 'btn', '⚔️ Atacar ' + alvo.nome); at.type = 'button'; at.onclick = () => abrirAtaqueDnd(a.id); bt.append(at); }
+    }
     l.append(bt); sAt.append(l);
   }
 

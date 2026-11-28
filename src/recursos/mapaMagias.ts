@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
 import { PERICIAS, PERICIAS_DE_CLASSE } from '../lib/dnd35.ts';
 import { validarDetalhes } from '../lib/fichaMapa.ts';
+import { EFEITOS_DND } from '../lib/combateDnd.ts';
 import {
   ATRIBUTO_MAGIA, CONJURADORES, ESPONTANEO, idDe, magiasConhecidas, magiasPorDia, nivelMaximoDeMagia, tabelasDeMagia, temDominio,
   type CatalogoMagias, type Conjurador, type Magia,
@@ -88,7 +89,7 @@ export function lerMagias(m: Mesa, acao: string): Resposta | undefined {
     const cat = catalogoMagias();
     return ok({
       pericias: PERICIAS, periciasDeClasse: PERICIAS_DE_CLASSE,
-      magias: cat?.cat.magias ?? [], dominios: cat?.cat.dominios ?? [], talentos: cat?.cat.talentos ?? [], temMagias: !!cat, tabelas: tabelasDeMagia(), atributoMagia: ATRIBUTO_MAGIA,
+      magias: cat?.cat.magias ?? [], dominios: cat?.cat.dominios ?? [], talentos: cat?.cat.talentos ?? [], efeitos: EFEITOS_DND, temMagias: !!cat, tabelas: tabelasDeMagia(), atributoMagia: ATRIBUTO_MAGIA,
     });
   }
   if (acao.startsWith('magias/de/')) {

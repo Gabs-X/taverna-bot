@@ -749,6 +749,25 @@ const MIGRACOES: (() => void)[] = [
   () => {
     db.exec("ALTER TABLE fichas ADD COLUMN detalhes TEXT NOT NULL DEFAULT '{}'");
   },
+  // 35: efeitos com duração nas peças do D&D 3.5 (Fúria, magias de bônus, condições, formas de licantropo).
+  // rodadas: quantas faltam (diminui no turno da peça); NULL = até alguém tirar.
+  () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS peca_efeitos (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        campanha_id INTEGER NOT NULL,
+        peca_id     INTEGER NOT NULL,
+        efeito      TEXT NOT NULL,
+        nome        TEXT NOT NULL,
+        icone       TEXT NOT NULL DEFAULT '✨',
+        mods        TEXT NOT NULL DEFAULT '{}',
+        nota        TEXT NOT NULL DEFAULT '',
+        rodadas     INTEGER,
+        criado_em   INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS peca_efeitos_campanha ON peca_efeitos (campanha_id, peca_id);
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

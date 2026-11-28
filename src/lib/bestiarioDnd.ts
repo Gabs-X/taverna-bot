@@ -131,6 +131,8 @@ export function sugerirEncontroDnd(lista: MonstroDnd[], nivelMedio: number, pjs:
 export function notasDoMonstro(a: MonstroDnd) {
   return [
     `ND ${ndEmTexto(a.nd)} · ${a.categoria} ${a.tamanho} · DV ${a.dv} · Desloc. ${a.deslocamento}`,
+    // O ataque de toque e o alvo desprevenido leem estas duas CAs daqui.
+    `CA ${a.ca}${(a as { toque?: number | null }).toque ? ` (toque ${(a as { toque?: number }).toque}, surpresa ${(a as { surpresa?: number }).surpresa ?? a.ca})` : ''}`,
     `${a.arma} ${a.ataque >= 0 ? '+' : ''}${a.ataque} (${a.dano})`,
     ...([['ataqueTotal', 'Ataque total: '], ['resistencias', 'Resistências: '], ['habilidades', 'Atributos: '], ['rd', 'RD '], ['talentos', 'Talentos: ']] as const)
       .map(([k, rot]) => ((a as Record<string, unknown>)[k] ? rot + String((a as Record<string, unknown>)[k]) : '')).filter(Boolean),

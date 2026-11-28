@@ -121,7 +121,7 @@ test('talentos lidos do livro e detalhes da ficha limpos', async () => {
   assert.deepEqual(d.moedas, { pc: 0, pp: 0, po: 30, pl: 0 });
   assert.equal(d.identidade.tendencia, 'Leal e Bom');
   assert.equal(d.identidade.lixo, undefined);
-  assert.deepEqual(d.armas, [{ arma: 'espada-longa', nome: '', bonus: 5, obra: true, notas: '' }]);
+  assert.deepEqual(d.armas, [{ arma: 'espada-longa', nome: '', bonus: 5, obra: true, notas: '', dano: '', decisivo: '', extra: '', secundaria: false }]);
   assert.equal(d.itens[0].peso, 5);
   assert.equal(d.campoEstranho, undefined);
   assert.throws(() => validarDetalhes('{quebrado'));

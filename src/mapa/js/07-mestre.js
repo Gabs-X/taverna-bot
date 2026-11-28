@@ -255,6 +255,7 @@ function aplicarArma() {
 $('ataque-arma').onchange = () => { $('ataque-arma').dataset.escolha = $('ataque-arma').value; if (!$('ataque-arma').value) { $('ataque-dano').value = ''; } aplicarArma(); };
 $('atacar').onclick = () => {
   const alvo = selecionada; if (!alvo) return;
+  if (!ehDH()) return abrirAtaqueDnd();
   const mestre = estado.voce.mestre, dano = $('ataque-dano').value.trim();
   if (!mestre && !dano) return mostrarErro('Escreva o dano da sua arma (ex.: 1d8+2).');
   if (!mestre) { try { localStorage.setItem(chaveDano(), dano); } catch {} }

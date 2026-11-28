@@ -5,20 +5,43 @@
 /** Armas do personagem (no passo de armadura): escolher na tabela 7-5, obra-prima ou mágica +1 a +5. */
 function armasDoGuia(p, calc) {
   const g = guiaDnd;
-  p.append(el('div', 'rotulo-sec', 'Armas (até 8)'));
+  p.append(el('div', 'rotulo-sec', 'Armas e ataques naturais (até 10)'));
   g.armas.forEach((x, i) => {
-    const a = ARMA_DND.get(x.arma); if (!a) return;
-    const atq = calc.ataques.find((t) => t.id === a.id);
+    const natural = x.arma === 'natural', a = natural ? null : ARMA_DND.get(x.arma); if (!natural && !a) return;
+    const atq = calc.ataques[g.classe === 'monge' && !g.armas.some((y) => y.arma === 'desarmado') ? i + 1 : i];
     const linha = el('div', 'arma-linha');
-    linha.append(el('b', '', a.nome), el('small', '', atq ? ` ${atq.sequencia} · ${atq.dano} · ${a.decisivo}${a.distancia ? ' · ' + a.distancia + ' m' : ''}${atq.sabe ? '' : ' · ⚠️ sem proficiência (−4)'}` : ''));
-    const mag = el('select'); mag.title = 'Obra-prima (+1 no ataque) ou mágica (+N no ataque e no dano)';
-    for (const [v, t] of [['0', 'comum'], ['op', 'obra-prima'], ['1', '+1'], ['2', '+2'], ['3', '+3'], ['4', '+4'], ['5', '+5']]) mag.append(new Option(t, v));
-    mag.value = x.bonus ? String(x.bonus) : x.obra ? 'op' : '0';
-    mag.onchange = () => { x.obra = mag.value === 'op'; x.bonus = mag.value === 'op' ? 0 : Number(mag.value); desenharGuiaDnd(); };
+    linha.append(el('b', '', natural ? '🐾 ' + (x.nome || 'Ataque natural') : a.nome), el('small', '', atq ? ` ${atq.sequencia} · ${atq.dano} · ${atq.decisivo}${a && a.distancia ? ' · ' + a.distancia + ' m' : ''}${atq.sabe ? '' : ' · ⚠️ sem proficiência (−4)'}` : ''));
+    if (natural) {
+      const sec = el('label', 'contador'), ck = el('input'); ck.type = 'checkbox'; ck.checked = !!x.secundaria; ck.title = 'Ataque secundário: −5 no ataque e metade da Força no dano';
+      ck.onchange = () => { x.secundaria = ck.checked; desenharGuiaDnd(); };
+      sec.append(ck, el('small', '', 'secundário')); linha.append(sec);
+    } else {
+      const mag = el('select'); mag.title = 'Obra-prima (+1 no ataque) ou mágica (+N no ataque e no dano)';
+      for (const [v, t] of [['0', 'comum'], ['op', 'obra-prima'], ['1', '+1'], ['2', '+2'], ['3', '+3'], ['4', '+4'], ['5', '+5']]) mag.append(new Option(t, v));
+      mag.value = x.bonus ? String(x.bonus) : x.obra ? 'op' : '0';
+      mag.onchange = () => { x.obra = mag.value === 'op'; x.bonus = mag.value === 'op' ? 0 : Number(mag.value); desenharGuiaDnd(); };
+      linha.append(mag);
+    }
+    // Dano extra que não multiplica no crítico: flamejante (1d6 de fogo), elétrica, sagrada...
+    const ex = el('input'); ex.type = 'text'; ex.maxLength = 30; ex.placeholder = 'dano extra (1d6 fogo)'; ex.value = x.extra || ''; ex.style.width = '130px';
+    ex.title = 'Dano a mais de propriedade mágica (Flamejante: 1d6 fogo). Não multiplica no crítico.';
+    ex.onchange = () => { x.extra = ex.value.trim(); desenharGuiaDnd(); };
     const tirar = el('button', 'btn sec', '✕'); tirar.type = 'button'; tirar.onclick = () => { g.armas.splice(i, 1); desenharGuiaDnd(); };
-    linha.append(mag, tirar); p.append(linha);
+    linha.append(ex, tirar); p.append(linha);
   });
-  if (g.armas.length >= 8) return;
+  if (g.armas.length >= 10) return;
+  // Ataque natural (licantropo, forma selvagem, raça monstruosa).
+  const nat = el('div', 'linha');
+  const nn = el('input'); nn.type = 'text'; nn.maxLength = 30; nn.placeholder = 'Ataque natural (Mordida)';
+  const nd = el('input'); nd.type = 'text'; nd.maxLength = 12; nd.placeholder = 'dano (1d6)'; nd.style.width = '90px'; nd.style.flex = 'none';
+  const nc = el('select'); nc.style.width = 'auto'; nc.style.flex = 'none'; for (const v of ['x2', '19-20/x2', 'x3']) nc.append(new Option('decisivo ' + v, v));
+  const nb = el('button', 'btn sec', '+ 🐾'); nb.type = 'button'; nb.title = 'Adicionar ataque natural';
+  nb.onclick = () => {
+    if (!nn.value.trim() || !/^\d{1,2}d\d{1,3}([+-]\d+)?$/i.test(nd.value.trim())) return aviso('Escreva o nome e o dano do ataque natural (ex.: Mordida, 1d6).', 'erro', 3000);
+    g.armas.push({ arma: 'natural', nome: nn.value.trim(), dano: nd.value.trim().toLowerCase(), decisivo: nc.value, secundaria: g.armas.some((y) => y.arma === 'natural'), bonus: 0, obra: false, extra: '', notas: '' });
+    desenharGuiaDnd();
+  };
+  nat.append(nn, nd, nc, nb); p.append(nat);
   const s = el('select'); s.append(new Option('+ Adicionar arma…', ''));
   for (const grupo of ['simples', 'comum', 'exotica']) {
     const og = document.createElement('optgroup'); og.label = 'Armas ' + NOME_GRUPO_ARMA[grupo];
