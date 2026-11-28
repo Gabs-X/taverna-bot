@@ -1,5 +1,19 @@
 # Novidades do Taverneiro
 
+## v1.19.0 (28/11/2026)
+
+- 🐉 A mesa de D&D 3.5 no mapa ficou completa, igual à do Daggerheart!
+- ✨ Ficha guiada de D&D: raça, classe, atributos (compra de pontos, matriz ou 4d6 rolado no chat), armadura e armas, perícias, talentos, magias, itens e dinheiro. A ficha faz as contas sozinha: CA, toque, surpreso, ataque, agarrar, resistências, carga e deslocamento.
+- ⬆️ Subir de nível pelo mapa, até o 20º, com os aumentos de atributo.
+- 📜 Ficha completa durante a sessão: clique em qualquer valor (atributo, perícia, ataque, dano, resistência) para rolar no chat, e mude PV, dano não letal, moedas, XP e itens na hora. Dá para imprimir ou salvar em PDF.
+- ⚔️ Combate 3.5 de verdade: escolha a arma e ataque o alvo no mapa, com margem de ameaça, confirmação do crítico, dano multiplicado, ataque total, Ataque Poderoso, flanquear, investida, ataque de toque, alvo desprevenido e redução de dano.
+- 🐾 Ataques naturais (mordida, garra) e dano extra de arma mágica (1d6 de fogo).
+- 😡 Fúria do bárbaro com rodadas contadas e fadiga no fim; ✝️ expulsar mortos-vivos pela tabela do livro.
+- 🌀 Efeitos e condições nas peças (caído, atordoado, cego, Bênção, Força do Touro...) que entram nas contas e acabam sozinhos no turno certo. Licantropos e druidas guardam suas formas e trocam com um clique.
+- 🔮 Grimório: magias por dia, preparar e conjurar com o resumo, a CD e a página do Livro do Jogador no chat. O descanso recupera tudo.
+- 📖 O Livro do Jogador abre dentro do mapa da mesa de D&D.
+- 📚 Bestiário do mestre com os monstros do Livro dos Monstros e sugestão de encontro pelo Nível de Encontro.
+
 ## v1.18.0 (25/11/2026)
 
 - ⛏️ **Mundo novo de Minecraft: Project Infinity** (skyblock, Minecraft 1.20.1). O mundo do FTB Evolution 2 ficou guardado num backup.
