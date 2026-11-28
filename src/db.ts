@@ -745,6 +745,10 @@ const MIGRACOES: (() => void)[] = [
       CREATE INDEX IF NOT EXISTS personagem_magias_dono ON personagem_magias (guild_id, user_id);
     `);
   },
+  // 34: o resto da ficha de D&D 3.5 (identidade, XP, moedas, armas, talentos, itens, ajustes de CA, RD, RM, dano não letal), em JSON.
+  () => {
+    db.exec("ALTER TABLE fichas ADD COLUMN detalhes TEXT NOT NULL DEFAULT '{}'");
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

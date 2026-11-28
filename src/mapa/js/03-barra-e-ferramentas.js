@@ -2,6 +2,7 @@
 const DOCK = [
   { k: 'meu', ico: '🧙', nome: 'Meu personagem', secs: ['painel-meu'] },
   { k: 'cartas', ico: '🃏', nome: 'Cartas (C)', acao: () => abrirPrancheta(estado.voce.id), ver: () => estado.campanha.sistema === 'dh' && !!(minhaPeca() && minhaPeca().ficha) },
+  { k: 'fichadnd', ico: '📜', nome: 'Ficha completa', acao: () => abrirFichaDnd(minhaPeca().id), ver: () => estado.campanha.sistema === 'dnd' && !!(minhaPeca() && minhaPeca().ficha) },
   { k: 'magias', ico: '✨', nome: 'Magias', acao: () => abrirGrimorio(estado.voce.id), ver: () => estado.campanha.sistema === 'dnd' && !!(minhaPeca() && ehConjuradorDnd(minhaPeca().ficha)) },
   { k: 'descanso', ico: '🏕️', nome: 'Descansar', acao: () => abrirDescanso(), ver: () => !!(minhaPeca() && minhaPeca().ficha) },
   { k: 'livro', ico: '📖', nome: 'Livro de regras (L)', acao: () => abrirLivro(), ver: () => !!estado.livro },

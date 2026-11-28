@@ -223,7 +223,7 @@
       <h2>Meu personagem</h2>
       <div class="item" id="meu-resumo"><div class="avatar" id="meu-avatar"></div><div><div class="nome" id="meu-nome"></div><small id="meu-sub"></small></div></div>
       <div class="linha"><button id="abrir-ficha" class="btn">✏️ Ficha e foto</button><button id="minhas-cartas" class="btn sec" hidden>🃏 Minhas cartas</button><button id="subir-nivel" class="btn sec" hidden>⬆️ Subir de nível</button></div>
-      <div class="linha"><button id="descansar" class="btn sec" hidden>🏕️ Descansar</button><button id="imprimir-ficha" class="btn sec" hidden>🖨️ Imprimir ficha</button><button id="ver-historico" class="btn sec" hidden>📜 Histórico</button></div>
+      <div class="linha"><button id="descansar" class="btn sec" hidden>🏕️ Descansar</button><button id="ficha-completa" class="btn sec" hidden>📜 Ficha completa</button><button id="imprimir-ficha" class="btn sec" hidden>🖨️ Imprimir ficha</button><button id="ver-historico" class="btn sec" hidden>📜 Histórico</button></div>
       <div id="meu-historico" class="historico" hidden></div>
     </section>
     <section id="painel-efeitos" hidden>
@@ -292,6 +292,16 @@
     </section>
   </div>
 </aside>
+
+<div class="modal" id="modal-ficha-dnd" hidden>
+  <div class="caixa" style="width:min(1000px,100%)">
+    <button class="fechar" data-fecha="modal-ficha-dnd" title="Fechar (Esc)">✕</button>
+    <h2 id="fd-titulo">📜 Ficha</h2>
+    <small id="fd-sub"></small>
+    <div class="linha"><button id="fd-imprimir" class="btn sec">🖨️ Imprimir / PDF</button><small class="mudo">Clique num valor para rolar no chat.</small></div>
+    <div class="fd" id="fd-corpo"></div>
+  </div>
+</div>
 
 <div class="modal" id="modal-magias" hidden>
   <div class="caixa" style="width:min(860px,100%)">

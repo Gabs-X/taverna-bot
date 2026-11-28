@@ -688,6 +688,34 @@
   .opcoes-desc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .opcoes-desc button { position: relative; text-align: left; padding: 10px 12px; }
   .opcoes-desc button .n { position: absolute; top: 6px; right: 8px; background: var(--latao); color: #2b1a08; border-radius: 999px; padding: 1px 7px; font-weight: 900; font-size: 12px; }
+  /* ---------- Ficha completa e passos novos do D&D ---------- */
+  .fd { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 8px; max-height: 66vh; overflow-y: auto; padding-right: 4px; }
+  .fd-sec { border: 1px solid rgba(122, 82, 24, .4); border-radius: 10px; padding: 8px 10px; background: rgba(255, 248, 230, .55); display: flex; flex-direction: column; gap: 6px; }
+  .fd-sec h3 { margin: 0; font-family: var(--fonte-titulo); font-size: 14px; color: #4a2a0c; text-transform: uppercase; letter-spacing: .06em; }
+  .fd-atr { display: grid; grid-template-columns: repeat(3, 1fr); } .fd-atr h3 { grid-column: 1 / -1; }
+  .fd-rol { display: flex; flex-direction: column; align-items: center; gap: 1px; border: 1px solid #b08c55; border-radius: 8px; background: #fffaf0; padding: 4px 6px; cursor: pointer; font: inherit; color: var(--tinta); }
+  .fd-rol:hover { background: #fff1cc; } .fd-rol b { font-family: var(--fonte-titulo); font-size: 17px; color: #5a300a; } .fd-rol span { font-size: 12px; } .fd-rol small { font-size: 10.5px; color: var(--mudo); }
+  .fd-rol.sem { opacity: .75; }
+  .fd-linha { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .fd-info { font-size: 12.5px; padding: 2px 8px; border-radius: 99px; background: rgba(217, 164, 65, .2); }
+  .fd-ca { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; } .fd-ca .cx { text-align: center; border: 1px solid #d8c393; border-radius: 7px; background: #fffaf0; padding: 4px; }
+  .fd-ca .cx b { display: block; font-family: var(--fonte-titulo); font-size: 20px; color: #5a300a; }
+  .fd-pv { display: flex; flex-direction: column; gap: 4px; } .fd-pv .contador { justify-content: space-between; }
+  .fd-pv .contador button { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--borda); background: #fff8e6; cursor: pointer; font-weight: 700; padding: 0; }
+  .fd-alerta { margin: 0; color: #a3291f; font-weight: 700; font-size: 13px; }
+  .fd-arma { border-top: 1px dashed rgba(122, 82, 24, .3); padding-top: 5px; } .fd-arma small { display: block; color: var(--mudo); margin-bottom: 4px; }
+  .fd-pericias { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px; }
+  .fd-pericias .fd-rol span { font-size: 11px; text-align: center; }
+  .fd-tal summary { cursor: pointer; font-weight: 700; } .fd-tal p { margin: 4px 0; font-size: 12.5px; }
+  .fd-hab { margin: 0; padding-left: 18px; font-size: 12.5px; } .fd-hab li.raca { color: #3a6b7a; }
+  .fd textarea { width: 100%; min-height: 60px; }
+  .arma-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed rgba(122, 82, 24, .25); }
+  .arma-linha small { flex: 1; color: var(--mudo); } .arma-linha select { width: auto; }
+  .escolha-talento { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px; margin: 6px 0; border: 2px solid #8e5a1c; border-radius: 8px; background: #fff8e6; }
+  .itens-lista { display: flex; flex-direction: column; gap: 4px; }
+  .item-linha { display: grid; grid-template-columns: 1fr 64px 70px auto auto; gap: 5px; align-items: center; }
+  .fd .item-linha { grid-template-columns: 1fr auto auto auto auto; }
+
   /* ---------- Perícias e magias do D&D ---------- */
   .pericias-guia { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 10px; }
   .pericias-guia .per { display: grid; grid-template-columns: 1fr 32px 24px 22px 24px 34px; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; font-size: 13px; }

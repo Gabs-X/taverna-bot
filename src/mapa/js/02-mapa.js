@@ -177,13 +177,14 @@ function fichaCard() {
     for (const [k, v] of linhas) if (v !== null && v !== undefined && v !== '') dl.append(el('dt', '', k), el('dd', '', String(v)));
   } else {
     for (const [k, v] of Object.entries(f)) {
-      if (v === null || v === '' || k === 'guia' || k === 'nome' || k === 'classe' || k === 'nivel' || TRACOS_DH.includes(k) || (estado.campanha.sistema === 'dnd' && ATRIBUTOS_DND.includes(k))) continue;
+      if (v === null || v === '' || k === 'guia' || k === 'detalhes' || k === 'nome' || k === 'classe' || k === 'nivel' || TRACOS_DH.includes(k) || (estado.campanha.sistema === 'dnd' && ATRIBUTOS_DND.includes(k))) continue;
       dl.append(el('dt', '', NOMES[k] || k.replaceAll('_', ' ')), el('dd', '', k === 'experiencias' ? experienciasEmTexto(v) : String(v)));
     }
   }
   if (!p.ficha) dl.append(el('span', 'mudo', p.npc ? (p.tipo === 'inimigo' ? 'Inimigo do mestre.' : 'NPC do mestre.') : p.meu ? 'Você ainda não criou o seu personagem.' : 'Ainda sem ficha.'));
   $('editar-ficha').hidden = !p.meu;
-  $('ver-cartas').hidden = !(estado.campanha.sistema === 'dh' && p.userId && p.ficha && p.prancheta);
+  $('ver-cartas').hidden = !(p.userId && p.ficha && (estado.campanha.sistema === 'dh' ? p.prancheta : (p.meu || estado.voce.mestre)));
+  $('ver-cartas').textContent = estado.campanha.sistema === 'dh' ? '🃏 Cartas' : '📜 Ficha completa';
   $('editar-ficha').textContent = p.ficha ? '✏️ Editar meu personagem' : '✨ Criar meu personagem';
   $('editar-criatura').hidden = !(daBiblioteca && estado.voce.mestre);
   const comPV = daBiblioteca && estado.voce.mestre && typeof f.pv_max === 'number';

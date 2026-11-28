@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
 import { PERICIAS, PERICIAS_DE_CLASSE } from '../lib/dnd35.ts';
+import { validarDetalhes } from '../lib/fichaMapa.ts';
 import {
   ATRIBUTO_MAGIA, CONJURADORES, ESPONTANEO, idDe, magiasConhecidas, magiasPorDia, nivelMaximoDeMagia, tabelasDeMagia, temDominio,
   type CatalogoMagias, type Conjurador, type Magia,
@@ -15,7 +16,7 @@ const erro = (status: number, msg: string): Resposta => ({ status, corpo: { erro
 
 // ---------- Catálogo ----------
 
-const ARQUIVO = 'dados/magias/dnd.json';
+const ARQUIVO = 'dados/livro-dnd.json';
 let cache: { mtime: number; cat: CatalogoMagias; porId: Map<string, Magia> } | null = null;
 export function catalogoMagias() {
   if (!existsSync(ARQUIVO)) return null;
@@ -87,7 +88,7 @@ export function lerMagias(m: Mesa, acao: string): Resposta | undefined {
     const cat = catalogoMagias();
     return ok({
       pericias: PERICIAS, periciasDeClasse: PERICIAS_DE_CLASSE,
-      magias: cat?.cat.magias ?? [], dominios: cat?.cat.dominios ?? [], temMagias: !!cat, tabelas: tabelasDeMagia(), atributoMagia: ATRIBUTO_MAGIA,
+      magias: cat?.cat.magias ?? [], dominios: cat?.cat.dominios ?? [], talentos: cat?.cat.talentos ?? [], temMagias: !!cat, tabelas: tabelasDeMagia(), atributoMagia: ATRIBUTO_MAGIA,
     });
   }
   if (acao.startsWith('magias/de/')) {
@@ -97,6 +98,27 @@ export function lerMagias(m: Mesa, acao: string): Resposta | undefined {
     return g ? ok(g) : erro(404, 'Esse personagem não conjura magias.');
   }
   return undefined;
+}
+
+/**
+ * POST ficha/detalhes: muda partes do resto da ficha durante a sessão (moedas, XP, itens, dano não letal...),
+ * sem abrir a ficha guiada. { campos: {...} } entra por cima do que já está salvo.
+ */
+export function tratarDetalhes(m: Mesa, acao: string, b: Record<string, unknown>): Resposta | undefined {
+  if (acao !== 'ficha/detalhes') return undefined;
+  if (m.c.sistema !== 'dnd') return erro(400, 'Isso é da ficha de D&D.');
+  const alvo = String(b.user ?? m.userId);
+  if (alvo !== m.userId && !m.souMestre) return erro(403, 'Você só mexe na sua ficha.');
+  const ficha = m.ficha(alvo);
+  if (!ficha) return erro(400, 'Crie a ficha primeiro.');
+  let atual: Record<string, unknown> = {};
+  try { atual = JSON.parse(String(ficha.detalhes || '{}')); } catch {}
+  const campos = b.campos && typeof b.campos === 'object' ? (b.campos as Record<string, unknown>) : {};
+  let json: string;
+  try { json = validarDetalhes({ ...atual, ...campos }); } catch (e) { return erro(400, (e as Error).message); }
+  db.prepare('UPDATE fichas SET detalhes = ? WHERE guild_id = ? AND user_id = ?').run(json, m.c.guild_id, alvo);
+  m.avisar();
+  return ok();
 }
 
 /** POST magias/...: conhecidas, preparar, tirar, conjurar e recuperar. */
@@ -189,7 +211,10 @@ export async function tratarMagias(m: Mesa, acao: string, b: Record<string, unkn
     }
     const mg = cat.porId.get(id)!;
     const n = g.espontaneo ? nivelNaClasse(id)! : espaco;
-    const detalhe = [mg.alcance && `alcance ${mg.alcance}`, mg.resistencia && mg.resistencia !== 'Nenhum' && `resistência: ${mg.resistencia}`].filter(Boolean).join(' · ');
+    // CD do teste de resistência: 10 + nível da magia + modificador do atributo de magia.
+    const cd = 10 + n + Math.floor((g.valorAtributo - 10) / 2);
+    const resiste = mg.resistencia && !/^nenhum/i.test(mg.resistencia);
+    const detalhe = [mg.alcance && `alcance ${mg.alcance}`, resiste && `${mg.resistencia}, CD ${cd}`].filter(Boolean).join(' · ');
     await m.falar(`✨ Conjurou **${mg.nome}** (${n === 0 ? 'truque' : `${espaco}º nível`})${mg.resumo ? ` — ${mg.resumo}` : ''}${detalhe ? ` (${detalhe})` : ''}${mg.pagina ? ` · 📖 Livro p. ${mg.pagina}` : ''}`.slice(0, 600), { como: alvo, discord: true });
     m.avisar();
     return ok();

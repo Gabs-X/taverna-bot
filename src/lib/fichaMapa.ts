@@ -58,7 +58,40 @@ export type FichaDnd = {
   guia: string;
   /** Graduações das perícias ("escalar:4,ouvir:2"); null = não mexer nas que já estão salvas. */
   pericias: string | null;
+  /** O resto da ficha em JSON (validarDetalhes); null = não mexer. */
+  detalhes: string | null;
 };
+
+// ---------- Detalhes da ficha de D&D 3.5 ----------
+
+const str = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const int = (v: unknown, min: number, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0; };
+const num = (v: unknown, min: number, max: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : 0; };
+const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max).map(obj) : []);
+const CAMPOS_IDENTIDADE = ['jogador', 'tendencia', 'divindade', 'idade', 'sexo', 'altura', 'peso', 'olhos', 'cabelo', 'pele'] as const;
+
+/** Limpa o JSON dos detalhes: só os campos conhecidos, com tamanhos e números dentro do limite. */
+export function validarDetalhes(entrada: unknown) {
+  let v = entrada;
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { throw new Invalido('Detalhes da ficha ilegíveis.'); } }
+  const d = obj(v), id = obj(d.identidade), mo = obj(d.moedas), ca = obj(d.ca);
+  const limpo = {
+    identidade: { ...Object.fromEntries(CAMPOS_IDENTIDADE.map((k) => [k, str(id[k], 40)])), idiomas: str(id.idiomas, 200) },
+    xp: int(d.xp, 0, 10_000_000),
+    moedas: { pc: int(mo.pc, 0, 9_999_999), pp: int(mo.pp, 0, 9_999_999), po: int(mo.po, 0, 9_999_999), pl: int(mo.pl, 0, 9_999_999) },
+    armas: arr(d.armas, 8).map((a) => ({ arma: str(a.arma, 40), nome: str(a.nome, 40), bonus: int(a.bonus, 0, 5), obra: !!a.obra, notas: str(a.notas, 80) })).filter((a) => a.arma),
+    talentos: arr(d.talentos, 40).map((t) => ({ id: str(t.id, 60), escolha: str(t.escolha, 40) })).filter((t) => t.id),
+    itens: arr(d.itens, 80).map((i) => ({ nome: str(i.nome, 60), qtd: int(i.qtd ?? 1, 0, 9999), peso: num(i.peso, 0, 1000) })).filter((i) => i.nome),
+    ca: { natural: int(ca.natural, -10, 30), deflexao: int(ca.deflexao, -10, 30), outros: int(ca.outros, -10, 30) },
+    rd: str(d.rd, 30), rm: int(d.rm, 0, 99),
+    naoLetal: int(d.naoLetal, 0, 999), pvTemp: int(d.pvTemp, 0, 999),
+    habilidades: str(d.habilidades, 1000), notas: String(d.notas ?? '').trim().slice(0, 2000),
+  };
+  const json = JSON.stringify(limpo);
+  if (json.length > 16_000) throw new Invalido('A ficha ficou grande demais.');
+  return json;
+}
 
 /** As escolhas da criação guiada: só um objeto JSON pequeno (o resto é ignorado). */
 export function guiaDaFicha(v: unknown) {
@@ -120,6 +153,7 @@ export function validarFicha(sistema: Sistema, corpo: Record<string, unknown>) {
       ini_extra: inteiro(corpo, 'ini_extra', 'Iniciativa extra', -10, 30, 0),
       guia: guiaDaFicha(corpo.guia),
       pericias: lerPericias(corpo.pericias),
+      detalhes: corpo.detalhes === undefined || corpo.detalhes === null ? null : validarDetalhes(corpo.detalhes),
     } as FichaDnd;
   });
 }

@@ -635,6 +635,7 @@ function salvarFichaDnd(c: Campanha, u: string, f: FichaDnd) {
     f.pv_max, f.pv_max, f.ca, f.bba, f.fort, f.ref, f.von, f.ini_extra, f.guia,
   );
   if (f.pericias !== null) db.prepare('UPDATE fichas SET pericias = ? WHERE guild_id = ? AND user_id = ?').run(f.pericias, c.guild_id, u);
+  if (f.detalhes !== null) db.prepare('UPDATE fichas SET detalhes = ? WHERE guild_id = ? AND user_id = ?').run(f.detalhes, c.guild_id, u);
 }
 
 // ---------- Cenas ----------
@@ -767,7 +768,7 @@ function mesaDe(c: Campanha, userId: string, souMestre: boolean): Mesa {
     nomeDe: async (u) => (await quem(c.guild_id, u)).nome,
   };
 }
-const ROTAS_MESA = /^(area(\/|$)|descanso(\/|$)|musica\/(pedir|cancelar|pedido)$|relogio\/|visao$|cortina$|cena\/notas$|roteiro\/|bestiario\/|ficha\/rolar-atributos$|magias\/)/;
+const ROTAS_MESA = /^(area(\/|$)|descanso(\/|$)|musica\/(pedir|cancelar|pedido)$|relogio\/|visao$|cortina$|cena\/notas$|roteiro\/|bestiario\/|ficha\/rolar-atributos$|ficha\/detalhes$|magias\/)/;
 
 // ---------- Servidor HTTP ----------
 

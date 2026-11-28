@@ -89,3 +89,40 @@ test('lê listas, domínios e fichas de um livro de mentira', () => {
   assert.deepEqual(r.dominios[0].magias, { 1: 'sono-teste', 2: 'eco-teste' });
   assert.equal(r.dominios[0].deuses, 'Fulana');
 });
+
+test('talentos lidos do livro e detalhes da ficha limpos', async () => {
+  const { lerTalentosDoLivro } = await import('./talentosDnd.ts');
+  const { validarDetalhes } = await import('./fichaMapa.ts');
+  const livro = [
+    'NOME DO TALENTO [Tipo do Talento]',
+    'Descrição genérica.',
+    'GOLPE TESTE [Geral]',
+    'O personagem bate forte. Pré-requisitos: For 13, Ataque Base Teste. Benefício: +2 no dano. Normal: sem bônus.',
+    'Especial: Um guerreiro pode escolher Golpe Teste como um de seus talentos adicionais.',
+    '\f',
+    'FOCO TESTE [Geral]',
+    'Benefício: +1 no ataque com a arma escolhida. Especial: O personagem pode adquirir esse talento diversas vezes.',
+  ].join('\n');
+  const t = lerTalentosDoLivro(livro);
+  assert.deepEqual(t.map((x) => x.nome), ['Foco Teste', 'Golpe Teste']);
+  const golpe = t.find((x) => x.id === 'golpe-teste')!;
+  assert.equal(golpe.prerequisitos, 'For 13, Ataque Base Teste');
+  assert.equal(golpe.beneficio, '+2 no dano.');
+  assert.ok(golpe.guerreiro);
+  assert.ok(t.find((x) => x.id === 'foco-teste')!.varias);
+  assert.equal(t.find((x) => x.id === 'foco-teste')!.pagina, 2);
+
+  const d = JSON.parse(validarDetalhes({
+    xp: 1500.7, moedas: { po: 30, pp: -4 }, identidade: { tendencia: 'Leal e Bom', idiomas: 'Comum, Anão', lixo: 'x' },
+    armas: [{ arma: 'espada-longa', bonus: 9, obra: 1 }, { nome: 'sem id' }], talentos: [{ id: 'foco-em-arma', escolha: 'espada-longa' }],
+    itens: [{ nome: 'Corda', qtd: 2, peso: 5 }], naoLetal: 3, campoEstranho: 1,
+  }));
+  assert.equal(d.xp, 1501);
+  assert.deepEqual(d.moedas, { pc: 0, pp: 0, po: 30, pl: 0 });
+  assert.equal(d.identidade.tendencia, 'Leal e Bom');
+  assert.equal(d.identidade.lixo, undefined);
+  assert.deepEqual(d.armas, [{ arma: 'espada-longa', nome: '', bonus: 5, obra: true, notas: '' }]);
+  assert.equal(d.itens[0].peso, 5);
+  assert.equal(d.campoEstranho, undefined);
+  assert.throws(() => validarDetalhes('{quebrado'));
+});

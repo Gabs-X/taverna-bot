@@ -52,7 +52,7 @@ function desenharGrimorio() {
   $('mg-titulo').textContent = '✨ Magias' + (p ? ' · ' + p.nome : '');
   const nomeClasse = { bardo: 'Bardo', clerigo: 'Clérigo', druida: 'Druida', feiticeiro: 'Feiticeiro', mago: 'Mago', paladino: 'Paladino', ranger: 'Ranger' }[G.classe];
   $('mg-sub').textContent = `${nomeClasse} ${G.nivel} · ${NOMES[G.atributo]} ${G.valorAtributo} · ` + (G.espontaneo ? 'conjura na hora as que conhece' : 'prepara as magias depois de descansar');
-  if (!R.temMagias) { corpo.append(el('p', 'mudo', 'O catálogo de magias do livro ainda não está no servidor (dados/magias/dnd.json).')); return; }
+  if (!R.temMagias) { corpo.append(el('p', 'mudo', 'O catálogo do livro ainda não está no servidor (dados/livro-dnd.json).')); return; }
   if (G.nivelMaximo < 0) { corpo.append(el('p', 'mudo', 'Seu personagem começa a conjurar no 4º nível.')); return; }
   const q = chaveClasse($('mg-busca').value), passa = (x) => !q || chaveClasse(x.nome + ' ' + x.resumo).includes(q);
   const mg = (id) => R.magiaPorId.get(id);

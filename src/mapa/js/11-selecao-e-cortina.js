@@ -132,6 +132,8 @@ function painelMesaExtra() {
   $('linha-descanso-medo').hidden = !(estado.voce.mestre && ehDH());
   const p = minhaPeca();
   $('imprimir-ficha').hidden = !(p && p.ficha);
+  $('ficha-completa').hidden = !(p && p.ficha && !ehDH());
+  atualizarFichaDnd();
   $('descansar').hidden = !(p && p.ficha);
   animarGifs();
   estado._carregou = true;
@@ -146,6 +148,7 @@ function animarGifs() {
   else if (!tem && lacoGif) { clearInterval(lacoGif); lacoGif = null; }
 }
 $('descansar').onclick = abrirDescanso;
+$('ficha-completa').onclick = () => abrirFichaDnd(minhaPeca().id);
 $('f-dados').onclick = () => { prefs.dados3d = prefs.dados3d === false; aplicarPrefs(); aviso(prefs.dados3d ? '🎲 Dados animados ligados.' : '🎲 Dados animados desligados.', '', 1800); };
 
 Promise.all([carregar(), carregarChat()]).then(() => { marcarConexao(true); rolarParaFim(); conectar(); }).catch(() => marcarConexao(false));

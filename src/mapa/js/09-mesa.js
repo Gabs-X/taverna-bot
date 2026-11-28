@@ -270,6 +270,7 @@ $('ver-historico').onclick = () => { $('meu-historico').hidden = !$('meu-histori
 // ---------- Ficha para imprimir ----------
 async function imprimirFicha(p) {
   if (!p || !p.ficha) return aviso('Crie a ficha antes de imprimir.', 'erro');
+  if (!ehDH()) { try { await carregarRegrasDnd(); } catch { return; } return imprimirFichaDnd(p); }
   const f = p.ficha, dh = ehDH(), w = open('', '_blank');
   if (!w) return aviso('O navegador bloqueou a janela: libere os pop-ups deste site.', 'erro');
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

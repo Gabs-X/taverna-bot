@@ -9,7 +9,7 @@ import { BESTIARIO_DND, casasDoTamanho, dificuldadeDoEncontro, nivelDeEncontro, 
 import { rolar } from '../lib/dados.ts';
 import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
 import { type Criatura } from '../lib/fichaMapa.ts';
-import { lerMagias, recuperarMagias, tratarMagias } from './mapaMagias.ts';
+import { lerMagias, recuperarMagias, tratarDetalhes, tratarMagias } from './mapaMagias.ts';
 import { aplicarDescanso, descansoDnd, medoDoDescanso, MOVIMENTOS_DESCANSO, validarArea, validarRelogio, type Area, type MovimentoDescanso } from '../lib/mesa.ts';
 
 /** O que o mapa.ts empresta para as rotas daqui. */
@@ -167,7 +167,7 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
   const { c, userId, souMestre } = m;
 
   // ----- Grimório do D&D (mapaMagias.ts) -----
-  const magias = await tratarMagias(m, acao, b);
+  const magias = (await tratarMagias(m, acao, b)) ?? tratarDetalhes(m, acao, b);
   if (magias) return magias;
 
   // ----- Áreas de efeito: qualquer um desenha; o dono ou o mestre apaga -----

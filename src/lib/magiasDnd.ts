@@ -25,7 +25,7 @@ export type Magia = {
   pagina: number | null;
 };
 export type Dominio = { id: string; nome: string; deuses: string; poder: string; magias: Record<number, string> };
-export type CatalogoMagias = { magias: Magia[]; dominios: Dominio[] };
+export type CatalogoMagias = { magias: Magia[]; dominios: Dominio[]; talentos?: import('./talentosDnd.ts').Talento[] };
 
 export const idDe = (nome: string) => nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
