@@ -99,6 +99,20 @@ function importarAdversario(m: Mesa, a: Adversario) {
   });
 }
 
+// D&D: o Livro dos Monstros (dados/bestiario/dnd.json, montado pelo scripts/bestiario-dnd.ts) mais os monstros do SRD que faltarem.
+let bestiarioDndCache: { mtime: number; lista: MonstroDnd[] } | null = null;
+const ARQUIVO_BESTIARIO_DND = 'dados/bestiario/dnd.json';
+export function bestiarioDnd(): MonstroDnd[] {
+  const mtime = existsSync(ARQUIVO_BESTIARIO_DND) ? statSync(ARQUIVO_BESTIARIO_DND).mtimeMs : 0;
+  if (bestiarioDndCache?.mtime !== mtime) {
+    let livro: MonstroDnd[] = [];
+    try { if (mtime) livro = JSON.parse(readFileSync(ARQUIVO_BESTIARIO_DND, 'utf8')) as MonstroDnd[]; } catch (e) { console.error('[mapa] bestiário de D&D ilegível:', e); }
+    const ids = new Set(livro.map((a) => a.id));
+    bestiarioDndCache = { mtime, lista: [...livro, ...BESTIARIO_DND.filter((a) => !ids.has(a.id))].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
+  }
+  return bestiarioDndCache.lista;
+}
+
 /** Monstro do bestiário de D&D vira uma entrada da biblioteca da campanha (se já existe uma com o mesmo nome, usa ela). */
 function importarMonstro(m: Mesa, a: MonstroDnd) {
   const ja = db.prepare('SELECT id FROM campanha_criaturas WHERE campanha_id = ? AND nome = ? COLLATE NOCASE').get(m.c.id, a.nome.slice(0, 40)) as { id: number } | undefined;
@@ -107,18 +121,18 @@ function importarMonstro(m: Mesa, a: MonstroDnd) {
     tipo: a.categoria === 'NPC' ? 'npc' : 'inimigo',
     nome: a.nome.slice(0, 40),
     tamanho: casasDoTamanho(a.tamanho),
-    pv_max: a.pv,
-    defesa: a.ca,
-    ataque: a.ataque,
+    pv_max: Math.max(1, Math.min(9999, a.pv)),
+    defesa: Math.max(0, Math.min(99, a.ca)),
+    ataque: Math.max(-20, Math.min(50, a.ataque)),
     dano: /^(\d{1,2}d\d{1,3}|\d{1,3})([+-](\d{1,2}d\d{1,3}|\d{1,3}))*$/i.test(a.dano) ? a.dano.toLowerCase() : '',
     limiar_maior: null,
     limiar_grave: null,
     notas: notasDoMonstro(a),
-    iniciativa: a.iniciativa,
+    iniciativa: Math.max(-10, Math.min(30, a.iniciativa)),
   });
 }
 const monstrosDe = (ids: unknown) =>
-  (Array.isArray(ids) ? ids : []).slice(0, 30).map((id) => BESTIARIO_DND.find((a) => a.id === String(id))).filter((a): a is MonstroDnd => !!a);
+  (Array.isArray(ids) ? ids : []).slice(0, 30).map((id) => bestiarioDnd().find((a) => a.id === String(id))).filter((a): a is MonstroDnd => !!a);
 
 // ---------- Estado extra para a página ----------
 
@@ -151,7 +165,7 @@ export function lerMesa(m: Mesa, acao: string): Resposta | undefined {
   if (magias) return magias;
   if (acao === 'bestiario') {
     if (!m.souMestre) return erro(403, 'O bestiário é do mestre.');
-    if (m.c.sistema === 'dnd') return ok({ lista: BESTIARIO_DND });
+    if (m.c.sistema === 'dnd') return ok({ lista: bestiarioDnd() });
     return ok({ lista: bestiario(), custos: CUSTO_TIPO });
   }
   if (acao.startsWith('historico/')) {
@@ -432,7 +446,7 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
   // D&D 3.5: bestiário do SRD e Nível de Encontro.
   if (c.sistema === 'dnd' && acao.startsWith('bestiario/')) {
     if (acao === 'bestiario/importar') {
-      const a = BESTIARIO_DND.find((x) => x.id === String(b.id));
+      const a = bestiarioDnd().find((x) => x.id === String(b.id));
       if (!a) return erro(404, 'Monstro não encontrado no bestiário.');
       const total = (db.prepare('SELECT COUNT(*) AS n FROM campanha_criaturas WHERE campanha_id = ?').get(c.id) as { n: number }).n;
       if (total >= 300) return erro(400, 'A biblioteca chegou a 300 personagens. Apague alguns antes.');
@@ -446,7 +460,7 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     const nivel = Math.max(1, Math.min(20, Math.round(Number(b.nivel) || 1)));
     if (acao === 'bestiario/encontro') {
       const ajuste = b.maisDificil ? 1 : b.maisFacil ? -1 : 0;
-      const s = sugerirEncontroDnd(BESTIARIO_DND, nivel, pjs, ajuste);
+      const s = sugerirEncontroDnd(bestiarioDnd(), nivel, pjs, ajuste);
       return ok({ ids: s.escolhidos.map((a) => a.id), ne: s.ne, alvo: s.alvo, dificuldade: s.dificuldade, pjs, nivel });
     }
     if (acao === 'bestiario/pontos') {

@@ -489,7 +489,9 @@ function cartaoMonstro(a, noEncontro) {
   const num = el('div', 'num', `CA ${a.ca} · PV ${a.pv} (${a.dv}) · Iniciativa ${sinal(a.iniciativa)} · ${a.arma} ${sinal(a.ataque)} (${a.dano}) · ${a.deslocamento}`);
   const det = el('details'); det.append(el('summary', '', 'Descrição e habilidades'));
   if (a.descricao) det.append(el('p', '', a.descricao));
+  for (const [rot, v] of [['CA de toque / surpreso', a.toque !== undefined && a.toque !== null ? `${a.toque} / ${a.surpresa ?? '—'}` : ''], ['Ataque base / Agarrar', a.agarrar], ['Ataque total', a.ataqueTotal], ['Espaço / alcance', a.espaco], ['Resistências', a.resistencias], ['Atributos', a.habilidades], ['Redução de dano', a.rd], ['Perícias', a.pericias], ['Talentos', a.talentos], ['Ambiente', a.ambiente], ['Organização', a.organizacao], ['Tesouro', a.tesouro], ['Tendência', a.tendencia]]) if (v) det.append(el('p', '', rot + ': ' + v));
   for (const r of a.especiais) det.append(el('p', '', '• ' + r));
+  if (a.pagina) det.append(el('p', 'mudo', '📕 Livro dos Monstros, p. ' + a.pagina));
   d.append(cab, num, det);
   return d;
 }
@@ -500,7 +502,7 @@ function desenharBestiarioDnd(box) {
     const achados = bestiarioLista.filter((a) => a.nd >= de && a.nd <= ate && (!tipo || a.categoria === tipo) && (!q || chaveClasse(a.nome + ' ' + a.descricao).includes(q)));
     $('bes-conta').textContent = `${achados.length} monstro${achados.length === 1 ? '' : 's'}`;
     for (const a of achados) box.append(cartaoMonstro(a));
-    box.append(el('div', 'mudo', 'Monstros do SRD 3.5. Para outros, crie em 👹 NPCs e inimigos.'));
+    box.append(el('div', 'mudo', 'Do Livro dos Monstros (lido do PDF escaneado: confira os números no livro) e do SRD 3.5. Para outros, crie em 👹 NPCs e inimigos.'));
     return;
   }
   const pjs = Math.max(1, Number($('enc-pjs').value) || 4), nivel = Math.max(1, Number($('enc-nivel').value) || 1);

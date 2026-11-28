@@ -39,3 +39,31 @@ test('encontro sugerido fica perto do NE do grupo', () => {
     }
   }
 });
+
+test('lê monstros do Livro dos Monstros escaneado (bloco com rótulos e tabela)', async () => {
+  const { lerMonstrosDoLivro, limparOcr, categoriaOficial } = await import('./monstrosDnd.ts');
+  assert.equal(limparOcr('ld6+S, +O, 1O m, lld8'), '1d6+5, +0, 10 m, 11d8');
+  assert.equal(categoriaOficial('Besta M;igica'), 'Besta Mágica');
+  assert.equal(categoriaOficial('Kobold Combatente de 1° Nível Humanóide'), 'Humanoide');
+  const livro = [
+    'BICHO TESTE',
+    'Besta Mágica (Grande) Dados de Vida: 5d10+15 (42 PV) Iniciativa: +7',
+    'Deslocamento: 12 m (8 quadrados) Cla s e de Armadura: 15 (-1 tamanho, +3 Des, +3 natural), toque 12. surpresa 12 Ataque Base/Agarrar: +5/+12',
+    'Ataque: Corpo a corpo: mordida +7 (dano: ld6+4 mais veneno) Ataque Total: Corpo a corpo: mordida +7 (dano: 1d6+4) Espaço/Alcance: 3 m/1,5 m',
+    'Ataques Especiais: Veneno Qualidades Especiais: Visão no escuro 18 m, Redução de Dano 5/prata Testes de Resistência: Fort +7, Ref +7, Von +2',
+    'Habilidades: For 17, Des 17, Con 16, lnt 7, Sab 13, Car 10 Pericias: Escalar +11 Talentos: Iniciativa Aprimorada Ambiente: Colinas quentes',
+    'Organização: Solitário Nível de Desafio: S Tesouro: Nenhum Tendência: Sempre Neutro Progressão: 6-8 DV Ajuste de Nível: -',
+    '\fOutro texto.',
+    'Troll Teste Gigante (Grande) 6d8+36 (63 PV) +2 9 m (6 quadrados) 16 (-1 tamanho, +2 Des, +S natural), toque 11, surpresa 14',
+    '+4/+14 Corpo a corpo: garra +9 (dano: 1d6+6)',
+    'Corpo a corpo: 2 garras +9 (dano: 1d6+6) e mordida +4 (dano: 1d6+3)',
+    '3 m/3 m Dilacerar 2d6+9 Visão no escuro 27 m, regeneração 5',
+    'Montanhas frias Solitário 5 Padrão Geralmente Caótico e Mau',
+  ].join('\n');
+  const l = lerMonstrosDoLivro(livro);
+  const bicho = l.find((m) => m.id === 'bicho-teste')!;
+  assert.deepEqual([bicho.nd, bicho.categoria, bicho.tamanho, bicho.dv, bicho.pv, bicho.ca, bicho.toque, bicho.surpresa, bicho.iniciativa], [5, 'Besta Mágica', 'Grande', '5d10+15', 42, 15, 12, 12, 7]);
+  assert.deepEqual([bicho.arma, bicho.ataque, bicho.dano, bicho.rd, bicho.pagina], ['mordida', 7, '1d6+4', '5/prata', 1]);
+  const troll = l.find((m) => m.id === 'troll-teste')!;
+  assert.deepEqual([troll.nd, troll.categoria, troll.pv, troll.ca, troll.toque, troll.arma, troll.ataque, troll.dano, troll.agarrar, troll.pagina], [5, 'Gigante', 63, 16, 11, 'garra', 9, '1d6+6', '+4/+14', 2]);
+});

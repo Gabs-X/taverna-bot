@@ -5,13 +5,13 @@
 
 export const CATEGORIAS_DND = ['Humanoide', 'Animal', 'Morto-vivo', 'Besta mágica', 'Gigante', 'Aberração', 'Limo', 'Inseto', 'Humanoide monstruoso', 'Dragão', 'NPC'] as const;
 export type CategoriaDnd = (typeof CATEGORIAS_DND)[number];
-export type TamanhoDnd = 'Pequeno' | 'Médio' | 'Grande' | 'Enorme';
+export type TamanhoDnd = 'Mínimo' | 'Diminuto' | 'Miúdo' | 'Pequeno' | 'Médio' | 'Grande' | 'Enorme' | 'Imenso' | 'Colossal';
 
 export type MonstroDnd = {
   id: string;
   nome: string;
   nd: number; // Nível de Desafio (frações como 0.25, 0.5)
-  categoria: CategoriaDnd;
+  categoria: CategoriaDnd | string;
   tamanho: TamanhoDnd;
   dv: string; // dados de vida (ex.: 2d8+2)
   pv: number;
@@ -132,10 +132,13 @@ export function notasDoMonstro(a: MonstroDnd) {
   return [
     `ND ${ndEmTexto(a.nd)} · ${a.categoria} ${a.tamanho} · DV ${a.dv} · Desloc. ${a.deslocamento}`,
     `${a.arma} ${a.ataque >= 0 ? '+' : ''}${a.ataque} (${a.dano})`,
+    ...([['ataqueTotal', 'Ataque total: '], ['resistencias', 'Resistências: '], ['habilidades', 'Atributos: '], ['rd', 'RD '], ['talentos', 'Talentos: ']] as const)
+      .map(([k, rot]) => ((a as Record<string, unknown>)[k] ? rot + String((a as Record<string, unknown>)[k]) : '')).filter(Boolean),
     ...a.especiais.map((e) => '• ' + e),
+    (a as { pagina?: number }).pagina ? `Livro dos Monstros p. ${(a as { pagina?: number }).pagina}` : '',
     a.descricao,
   ].join('\n').slice(0, 1000);
 }
 
 /** Tamanho da peça no mapa (em casas). */
-export const casasDoTamanho = (t: TamanhoDnd) => ({ Pequeno: 1, Médio: 1, Grande: 2, Enorme: 3 })[t];
+export const casasDoTamanho = (t: TamanhoDnd) => ({ Mínimo: 0.5, Diminuto: 0.5, Miúdo: 0.5, Pequeno: 1, Médio: 1, Grande: 2, Enorme: 3, Imenso: 4, Colossal: 6 })[t] ?? 1;
