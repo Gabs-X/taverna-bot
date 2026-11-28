@@ -132,7 +132,7 @@ function painelMesaExtra() {
   $('linha-descanso-medo').hidden = !(estado.voce.mestre && ehDH());
   const p = minhaPeca();
   $('imprimir-ficha').hidden = !(p && p.ficha);
-  $('descansar').hidden = !(p && p.ficha && ehDH());
+  $('descansar').hidden = !(p && p.ficha);
   animarGifs();
   estado._carregou = true;
 }

@@ -623,16 +623,16 @@ function salvarFichaDnd(c: Campanha, u: string, f: FichaDnd) {
   db.prepare(
     `INSERT INTO fichas
       (guild_id, user_id, nome, classe, raca, nivel, forca, destreza, constituicao, inteligencia, sabedoria, carisma,
-       pv_max, pv_atual, ca, bba, fort, ref, von, ini_extra, pericias)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')
+       pv_max, pv_atual, ca, bba, fort, ref, von, ini_extra, pericias, guia)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
      ON CONFLICT (guild_id, user_id) DO UPDATE SET
        nome = excluded.nome, classe = excluded.classe, raca = excluded.raca, nivel = excluded.nivel, forca = excluded.forca,
        destreza = excluded.destreza, constituicao = excluded.constituicao, inteligencia = excluded.inteligencia, sabedoria = excluded.sabedoria,
        carisma = excluded.carisma, pv_max = excluded.pv_max, pv_atual = MIN(fichas.pv_atual, excluded.pv_max), ca = excluded.ca,
-       bba = excluded.bba, fort = excluded.fort, ref = excluded.ref, von = excluded.von, ini_extra = excluded.ini_extra`,
+       bba = excluded.bba, fort = excluded.fort, ref = excluded.ref, von = excluded.von, ini_extra = excluded.ini_extra, guia = excluded.guia`,
   ).run(
     c.guild_id, u, f.nome, f.classe, f.raca, f.nivel, f.forca, f.destreza, f.constituicao, f.inteligencia, f.sabedoria, f.carisma,
-    f.pv_max, f.pv_max, f.ca, f.bba, f.fort, f.ref, f.von, f.ini_extra,
+    f.pv_max, f.pv_max, f.ca, f.bba, f.fort, f.ref, f.von, f.ini_extra, f.guia,
   );
 }
 
@@ -766,7 +766,7 @@ function mesaDe(c: Campanha, userId: string, souMestre: boolean): Mesa {
     nomeDe: async (u) => (await quem(c.guild_id, u)).nome,
   };
 }
-const ROTAS_MESA = /^(area(\/|$)|descanso(\/|$)|musica\/(pedir|cancelar|pedido)$|relogio\/|visao$|cortina$|cena\/notas$|roteiro\/|bestiario\/)/;
+const ROTAS_MESA = /^(area(\/|$)|descanso(\/|$)|musica\/(pedir|cancelar|pedido)$|relogio\/|visao$|cortina$|cena\/notas$|roteiro\/|bestiario\/|ficha\/rolar-atributos$)/;
 
 // ---------- Servidor HTTP ----------
 

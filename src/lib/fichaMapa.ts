@@ -53,6 +53,8 @@ export type FichaDnd = {
   nome: string; classe: string; raca: string; nivel: number;
   forca: number; destreza: number; constituicao: number; inteligencia: number; sabedoria: number; carisma: number;
   pv_max: number; ca: number; bba: number; fort: number; ref: number; von: number; ini_extra: number;
+  /** Escolhas da criação guiada (raça, classe, atributos sem ajuste, armadura...), em JSON, para reabrir a guia. */
+  guia: string;
 };
 
 /** As escolhas da criação guiada: só um objeto JSON pequeno (o resto é ignorado). */
@@ -113,6 +115,7 @@ export function validarFicha(sistema: Sistema, corpo: Record<string, unknown>) {
       ref: inteiro(corpo, 'ref', 'Reflexos', 0, 30),
       von: inteiro(corpo, 'von', 'Vontade', 0, 30),
       ini_extra: inteiro(corpo, 'ini_extra', 'Iniciativa extra', -10, 30, 0),
+      guia: guiaDaFicha(corpo.guia),
     } as FichaDnd;
   });
 }

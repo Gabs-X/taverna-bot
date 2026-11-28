@@ -7,8 +7,8 @@
 const faixaDH = (casas) => (casas <= 1.05 ? 'Corpo a corpo' : casas <= 3.05 ? 'Muito Próximo' : casas <= 6.05 ? 'Próximo' : casas <= 12.05 ? 'Longe' : 'Muito Longe');
 const rotuloDistancia = (casas) => casas.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (Math.abs(casas - 1) < 0.05 ? ' casa' : ' casas') + (estado && ehDH() ? ' · ' + faixaDH(casas) : '');
 
-// ---------- Moldura por classe (Daggerheart) ----------
-const COR_CLASSE = { bardo: '#c2569a', druida: '#3f9a4b', guardiao: '#3b6fc4', ranger: '#7a9a2a', patrulheiro: '#7a9a2a', ladino: '#5b5b8f', serafim: '#e0b84a', seraph: '#e0b84a', feiticeiro: '#c0432f', guerreiro: '#a8602a', mago: '#2b8fd0' };
+// ---------- Moldura por classe (Daggerheart e D&D) ----------
+const COR_CLASSE = { barbaro: '#b5442a', clerigo: '#d9c46a', monge: '#3d8f8a', paladino: '#e8d27a', bardo: '#c2569a', druida: '#3f9a4b', guardiao: '#3b6fc4', ranger: '#7a9a2a', patrulheiro: '#7a9a2a', ladino: '#5b5b8f', serafim: '#e0b84a', seraph: '#e0b84a', feiticeiro: '#c0432f', guerreiro: '#a8602a', mago: '#2b8fd0' };
 const chaveClasse = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const corDaClasse = (p) => (p && p.tipo === 'jogador' && p.ficha && COR_CLASSE[chaveClasse(p.ficha.classe)]) || null;
 
@@ -230,7 +230,24 @@ function desenharDescanso() {
   $('desc-ok').disabled = escolhasDescanso.length !== 2;
   $('desc-ok').textContent = escolhasDescanso.length === 2 ? (longo ? '🏕️ Descansar (longo)' : '☕ Descansar (curto)') : `Escolha ${2 - escolhasDescanso.length} movimento${escolhasDescanso.length === 1 ? '' : 's'}`;
 }
-function abrirDescanso() { escolhasDescanso = []; $('desc-curto').checked = true; $('desc-juntos').checked = false; desenharDescanso(); $('modal-descanso').hidden = false; }
+function abrirDescanso() {
+  const dh = ehDH();
+  $('desc-ajuda').textContent = dh ? 'Escolha dois movimentos (pode repetir). As cartas usadas voltam a ficar prontas.' : 'Cura natural do Livro do Jogador: 1 PV por nível a cada noite; 2 por nível com um dia inteiro de repouso.';
+  for (const id of ['desc-tipos', 'desc-linha-juntos', 'desc-linha-ok']) $(id).hidden = !dh;
+  if (!dh) return descansoDnd();
+  escolhasDescanso = []; $('desc-curto').checked = true; $('desc-juntos').checked = false; desenharDescanso(); $('modal-descanso').hidden = false;
+}
+function descansoDnd() {
+  const p = minhaPeca(), f = p && p.ficha, n = Math.max(1, Number(f && f.nivel) || 1), box = $('desc-opcoes'); box.textContent = '';
+  if (f) box.append(el('div', 'mudo', `PV agora: ${f.pv_atual} de ${f.pv_max}`));
+  for (const [tipo, nome, dica] of [['noite', '🌙 Noite de descanso', `8 horas de sono: +${n} PV`], ['dia', '🛏️ Dia inteiro de repouso', `Um dia e uma noite sem esforço: +${2 * n} PV`]]) {
+    const b = el('button', 'btn'); b.type = 'button';
+    b.append(el('b', '', nome), document.createElement('br'), el('small', '', dica));
+    b.onclick = () => post('descanso', { tipo }).then((r) => { $('modal-descanso').hidden = true; aviso(r.texto, 'ok', 6000); }).catch((e) => aviso(e.message, 'erro'));
+    box.append(b);
+  }
+  $('modal-descanso').hidden = false;
+}
 $('desc-curto').onchange = $('desc-longo').onchange = desenharDescanso;
 $('desc-ok').onclick = () => {
   post('descanso', { tipo: $('desc-longo').checked ? 'longo' : 'curto', escolhas: escolhasDescanso, juntos: $('desc-juntos').checked })
@@ -276,11 +293,25 @@ async function imprimirFicha(p) {
         <div class="bloco"><h2>Vida e ânimo</h2><p>PV ${caixas(f.pv_max, Number(f.pv))}</p><p>Estresse ${caixas(f.estresse_max, Number(f.estresse))}</p><p>Esperança ${caixas(6, Number(f.esperanca))}</p></div>
       </section>
       <section><h2>Experiências</h2><p>${esc(f.experiencias || '—').replace(/\n/g, '<br>')}</p></section>${cartas}`;
+  } else if (f.forca !== undefined) {
+    const md = (v) => Math.floor((Number(v) - 10) / 2), sn = (n) => (n >= 0 ? '+' : '') + n;
+    const atr = [['Força', f.forca], ['Destreza', f.destreza], ['Constituição', f.constituicao], ['Inteligência', f.inteligencia], ['Sabedoria', f.sabedoria], ['Carisma', f.carisma]];
+    const res = [['Fortitude', f.fort, f.constituicao], ['Reflexos', f.ref, f.destreza], ['Vontade', f.von, f.sabedoria]];
+    corpo = `
+      <section class="tracos">${atr.map(([n, v]) => `<div class="tr"><b>${esc(v)}</b><span>${n} ${sn(md(v))}</span></div>`).join('')}</section>
+      <section class="lado">
+        <div class="bloco"><h2>Combate</h2><p>CA <b>${esc(f.ca)}</b> · Iniciativa <b>${sn(md(f.destreza) + Number(f.ini_extra || 0))}</b></p>
+          <p>Ataque base <b>${sn(Number(f.bba))}</b> · Corpo a corpo <b>${sn(Number(f.bba) + md(f.forca))}</b> · À distância <b>${sn(Number(f.bba) + md(f.destreza))}</b></p>
+          <p>PV <b>${esc(f.pv_atual)}</b> de <b>${esc(f.pv_max)}</b> · ferimentos: ____________</p></div>
+        <div class="bloco"><h2>Resistências</h2>${res.map(([n, b, a]) => `<p>${n} <b>${sn(Number(b) + md(a))}</b> <small>(base ${esc(b)} ${sn(md(a))})</small></p>`).join('')}</div>
+      </section>
+      <section><h2>Perícias</h2><p>${esc(String(f.pericias || '—').replace(/:/g, ' ').replace(/,/g, ' · ').replace(/-/g, ' '))}</p></section>
+      <section><h2>Talentos, magias e equipamento</h2><p style="min-height:120px"></p></section>`;
   } else {
     const pular = new Set(['nome', 'classe', 'nivel', 'guia']);
     corpo = `<section><h2>Ficha</h2><table>${Object.entries(f).filter(([k]) => !pular.has(k)).map(([k, v]) => `<tr><th>${esc(k.replace(/_/g, ' '))}</th><td>${esc(v)}</td></tr>`).join('')}</table></section>`;
   }
-  const subt = [f.classe, f.ancestralidade, f.comunidade, 'nível ' + f.nivel].filter(Boolean).map(esc).join(' · ');
+  const subt = [f.raca, f.classe, f.ancestralidade, f.comunidade, 'nível ' + f.nivel].filter(Boolean).map(esc).join(' · ');
   w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(f.nome)}</title>
 <style>
   @page { size: A4; margin: 14mm; }
@@ -409,15 +440,75 @@ async function abrirBestiario() {
   if (!bestiarioLista) {
     $('bes-lista').textContent = 'Abrindo o bestiário…';
     try { const r = await pegar('bestiario'); bestiarioLista = r.lista; } catch (e) { $('bes-lista').textContent = e.message; return; }
-    const tipos = [...new Set(bestiarioLista.map((a) => a.tipo))].sort();
+    const dh = ehDH();
+    const tipos = [...new Set(bestiarioLista.map((a) => (dh ? a.tipo : a.categoria)))].sort();
     for (const t of tipos) $('bes-tipo').append(new Option(t, t));
+    if (!dh) montarFiltrosDnd();
     // Nível sugerido: o tier médio dos personagens na mesa; PJs: quantos têm ficha.
     const pjs = estado.pecas.filter((p) => p.tipo === 'jogador' && p.ficha);
     $('enc-pjs').value = Math.max(1, pjs.length || 4);
     const media = pjs.length ? pjs.reduce((t, p) => t + Number(p.ficha.nivel || 1), 0) / pjs.length : 1;
-    $('bes-nivel').value = $('enc-nivel').value = String(TIER_DO_NIVEL(Math.round(media)));
+    $('bes-nivel').value = $('enc-nivel').value = String(dh ? Math.max(1, Math.min(20, Math.round(media))) : TIER_DO_NIVEL(Math.round(media)));
+    if (!dh) $('bes-nivel').value = '';
   }
   desenharBestiario();
+}
+/** No D&D os filtros de nível são por ND (lista) e o nível do grupo vai até 20 (encontro). */
+function montarFiltrosDnd() {
+  const nd = $('bes-nivel'); nd.textContent = ''; nd.append(new Option('Todo ND', ''));
+  for (const [v, t] of [['0-1', 'ND 1 ou menos'], ['2-3', 'ND 2–3'], ['4-5', 'ND 4–5'], ['6-7', 'ND 6–7'], ['8-20', 'ND 8+']]) nd.append(new Option(t, v));
+  const ne = $('enc-nivel'); ne.textContent = '';
+  for (let i = 1; i <= 20; i++) ne.append(new Option('Nível ' + i, String(i)));
+  $('bes-tipo').options[0].textContent = 'Todos os tipos';
+  $('enc-dano').parentElement.hidden = true;
+  $('enc-facil').parentElement.lastChild.textContent = ' Mais fácil (NE −2)';
+  $('enc-dificil').parentElement.lastChild.textContent = ' Mais perigoso (NE +2)';
+}
+const ndTexto = (nd) => (nd >= 1 ? String(nd) : nd >= 0.5 ? '1/2' : nd >= 0.33 ? '1/3' : '1/4');
+/** Nível de Encontro (Livro do Mestre): dois monstros de ND x valem um de ND x+2. Igual à conta do servidor. */
+function neDosMonstros(lista) {
+  const total = lista.reduce((t, a) => t + (a.nd >= 1 ? 2 ** (a.nd / 2) : Math.SQRT2 * a.nd), 0);
+  if (!total) return 0;
+  return Math.round((total >= Math.SQRT2 ? 2 * Math.log2(total) : total / Math.SQRT2) * 2) / 2;
+}
+function cartaoMonstro(a, noEncontro) {
+  const d = el('div', 'bes');
+  const cab = el('div', 'cab'); cab.append(el('b', '', a.nome), el('span', 'tag', `${a.categoria} ${a.tamanho} · ND ${ndTexto(a.nd)}`));
+  const acoes = el('div', 'acoes');
+  if (noEncontro !== undefined) {
+    const x = el('button', 'btn sec', '✕'); x.title = 'Tirar do encontro'; x.onclick = () => { encontro.splice(noEncontro, 1); desenharBestiario(); };
+    acoes.append(x);
+  } else {
+    const bib = el('button', 'btn sec', '+ Biblioteca'); bib.onclick = () => post('bestiario/importar', { id: a.id }).then(() => aviso(`👹 ${a.nome} está na biblioteca.`, 'ok')).catch((e) => aviso(e.message, 'erro'));
+    const mapa = el('button', 'btn sec', '📍 No mapa'); mapa.onclick = () => { const c = centroDaTela(); post('bestiario/importar', { id: a.id, colocar: true, x: c.x, y: c.y }).then((r) => aviso(`📍 ${r.nome} entrou no mapa.`, 'ok')).catch((e) => aviso(e.message, 'erro')); };
+    const enc = el('button', 'btn', '+ Encontro'); enc.onclick = () => { encontro.push(a); aviso(`⚔️ ${a.nome} no encontro (${encontro.length}).`, 'ok', 1500); };
+    acoes.append(bib, mapa, enc);
+  }
+  cab.append(acoes);
+  const num = el('div', 'num', `CA ${a.ca} · PV ${a.pv} (${a.dv}) · Iniciativa ${sinal(a.iniciativa)} · ${a.arma} ${sinal(a.ataque)} (${a.dano}) · ${a.deslocamento}`);
+  const det = el('details'); det.append(el('summary', '', 'Descrição e habilidades'));
+  if (a.descricao) det.append(el('p', '', a.descricao));
+  for (const r of a.especiais) det.append(el('p', '', '• ' + r));
+  d.append(cab, num, det);
+  return d;
+}
+function desenharBestiarioDnd(box) {
+  if (abaBes === 'lista') {
+    const q = chaveClasse($('bes-busca').value), faixa = $('bes-nivel').value, tipo = $('bes-tipo').value;
+    const [de, ate] = faixa ? faixa.split('-').map(Number) : [0, 99];
+    const achados = bestiarioLista.filter((a) => a.nd >= de && a.nd <= ate && (!tipo || a.categoria === tipo) && (!q || chaveClasse(a.nome + ' ' + a.descricao).includes(q)));
+    $('bes-conta').textContent = `${achados.length} monstro${achados.length === 1 ? '' : 's'}`;
+    for (const a of achados) box.append(cartaoMonstro(a));
+    box.append(el('div', 'mudo', 'Monstros do SRD 3.5. Para outros, crie em 👹 NPCs e inimigos.'));
+    return;
+  }
+  const pjs = Math.max(1, Number($('enc-pjs').value) || 4), nivel = Math.max(1, Number($('enc-nivel').value) || 1);
+  const alvo = nivel + 2 * Math.log2(pjs / 4), ne = neDosMonstros(encontro), dif = ne - alvo;
+  const rotulo = !encontro.length ? '' : dif < -1 ? 'Fácil' : dif <= 0.5 ? 'Desafiador' : dif <= 2.5 ? 'Difícil' : dif <= 4.5 ? 'Muito difícil' : 'Mortal';
+  box.append(el('div', 'orcamento' + (dif > 2.5 && encontro.length ? ' estourou' : ''), `⚔️ NE ${ne} para um grupo de ${pjs} no nível ${nivel} (NE ${Math.round(alvo * 2) / 2})` + (rotulo ? ' · ' + rotulo : '')));
+  if (!encontro.length) box.append(el('div', 'mudo', 'Clique em 🎲 Sugerir, ou use + Encontro na aba Bestiário. NE igual ao nível do grupo é um desafio justo; dois monstros de ND x somam NE x+2.'));
+  encontro.forEach((a, i) => box.append(cartaoMonstro(a, i)));
+  $('enc-colocar').disabled = !encontro.length;
 }
 function cartaoAdversario(a, noEncontro) {
   const d = el('div', 'bes');
@@ -448,6 +539,7 @@ function desenharBestiario() {
   $('bes-filtros').hidden = abaBes !== 'lista'; $('enc-filtros').hidden = abaBes !== 'encontro';
   const box = $('bes-lista'); box.textContent = '';
   if (!bestiarioLista) return;
+  if (!ehDH()) return desenharBestiarioDnd(box);
   if (abaBes === 'lista') {
     const q = chaveClasse($('bes-busca').value), nivel = $('bes-nivel').value, tipo = $('bes-tipo').value;
     const achados = bestiarioLista.filter((a) => (!nivel || String(a.nivel) === nivel) && (!tipo || a.tipo === tipo) && (!q || chaveClasse(a.nome + ' ' + a.descricao).includes(q)));

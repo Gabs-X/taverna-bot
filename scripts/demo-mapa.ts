@@ -1,5 +1,6 @@
 // Sobe só o site do mapa, com um banco de teste e um Discord de mentira, para mexer na página sem o bot.
 // Uso: npm run mapa:demo  (recarrega sozinho quando algo em src/ muda; os dados ficam na pasta temporária).
+// Mesa de D&D 3.5: DEMO_SISTEMA=dnd npm run mapa:demo
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,9 +24,11 @@ const falso = {
   user: { id: 'bot' },
 };
 
-let c = db.prepare("SELECT id FROM campanhas WHERE nome = 'Demo'").get() as { id: number } | undefined;
+const sistema = process.env.DEMO_SISTEMA === 'dnd' ? 'dnd' : 'dh';
+const nome = sistema === 'dnd' ? 'Demo D&D' : 'Demo';
+let c = db.prepare('SELECT id FROM campanhas WHERE nome = ?').get(nome) as { id: number } | undefined;
 if (!c) {
-  const id = Number(db.prepare("INSERT INTO campanhas (guild_id, nome, sistema, mestre_id, criada_em) VALUES ('g', 'Demo', 'dh', ?, 0)").run(MESTRE).lastInsertRowid);
+  const id = Number(db.prepare("INSERT INTO campanhas (guild_id, nome, sistema, mestre_id, criada_em) VALUES ('g', ?, ?, ?, 0)").run(nome, sistema, MESTRE).lastInsertRowid);
   db.prepare('INSERT INTO campanha_personagens (campanha_id, user_id) VALUES (?, ?)').run(id, JOGADOR);
   c = { id };
 }

@@ -723,6 +723,10 @@ const MIGRACOES: (() => void)[] = [
   () => {
     db.exec("ALTER TABLE mapa_pecas ADD COLUMN status TEXT NOT NULL DEFAULT ''");
   },
+  // 32: escolhas da criação guiada da ficha de D&D 3.5 (raça, classe, atributos sem ajuste, armadura...), para reabrir a guia.
+  () => {
+    db.exec("ALTER TABLE fichas ADD COLUMN guia TEXT NOT NULL DEFAULT ''");
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

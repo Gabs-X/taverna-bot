@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { custoDe, lerBestiario, pontosDeBatalha, sugerirEncontro, type Adversario } from './bestiario.ts';
-import { aplicarDescanso, faixaDH, medoDoDescanso, tierDoNivel, validarArea, validarRelogio } from './mesa.ts';
+import { aplicarDescanso, descansoDnd, faixaDH, medoDoDescanso, tierDoNivel, validarArea, validarRelogio } from './mesa.ts';
 import { casaRevelada, nevoaToda, revelarRaio } from './nevoa.ts';
 
 test('faixas de alcance do Daggerheart em casas', () => {
@@ -131,4 +131,13 @@ test('áudio do mestre reconhecido pelos primeiros bytes', async () => {
   assert.equal(tipoAudio(b('\0\0\0\x20ftypM4A '))?.ext, 'm4a');
   assert.equal(tipoAudio(b('<html>')), null);
   assert.equal(tipoAudio(new Uint8Array(3)), null);
+});
+
+test('descanso do D&D 3.5: noite cura 1 PV por nível, dia inteiro 2 por nível, sem passar do máximo', () => {
+  assert.equal(descansoDnd({ nivel: 3, pv_atual: 10, pv_max: 30 }, 'noite').pv, 13);
+  assert.equal(descansoDnd({ nivel: 3, pv_atual: 10, pv_max: 30 }, 'dia').pv, 16);
+  assert.equal(descansoDnd({ nivel: 5, pv_atual: 28, pv_max: 30 }, 'dia').pv, 30);
+  // Morrendo (PV negativo) também volta pela cura natural.
+  assert.equal(descansoDnd({ nivel: 2, pv_atual: -3, pv_max: 15 }, 'noite').pv, -1);
+  assert.match(descansoDnd({ nivel: 1, pv_atual: 8, pv_max: 8 }, 'noite').texto, /PV já cheio/);
 });

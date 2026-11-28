@@ -80,13 +80,14 @@ const CAMPOS_FICHA = {
 };
 const minhaPeca = () => estado && estado.pecas.find((p) => p.id === estado.voce.pecaId);
 
-/** Daggerheart abre a ficha guiada; D&D, o formulário. */
+/** Cada sistema abre a sua ficha guiada (D&D 3.5 no 12-ficha-dnd.js). */
 function abrirFicha() {
   if (estado && estado.campanha.sistema === 'dh') return abrirFichaGuiada();
-  abrirFichaLivre();
+  abrirFichaGuiadaDnd();
 }
 function abrirFichaLivre() {
   const p = minhaPeca(); if (!p) return;
+  $('modal-ficha').querySelector('.caixa').classList.remove('guia');
   $('mf-guia').hidden = true; $('mf-livre').hidden = false;
   const f = p.ficha ? { ...p.ficha } : null;
   if (f && f.experiencias !== undefined) f.experiencias = experienciasEmTexto(f.experiencias);
@@ -114,7 +115,7 @@ $('mf-arquivo').onchange = async (e) => {
     const blob = await reduzirImagem(f, 512);
     await post('ficha/foto', undefined, { headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
     aviso('Foto do personagem atualizada.', 'ok');
-    setTimeout(() => { fotoNaFicha(); if (!$('mf-guia').hidden) desenharGuia(); }, 600);
+    setTimeout(() => { fotoNaFicha(); if (!$('mf-guia').hidden) (ehDH() ? desenharGuia : desenharGuiaDnd)(); }, 600);
   } catch (err) { if (err && err.message && !/^(Não deu|Só |Use uma|Imagem)/.test(err.message)) mostrarErro(err.message); }
 };
 $('mf-tirar').onclick = () => post('ficha/foto/remover', {}).then(() => setTimeout(fotoNaFicha, 400)).catch(() => {});

@@ -275,7 +275,7 @@ async function confirmarSubida() {
   aviso('⬆️ Nível ' + novo + '! Escolha a nova carta de domínio na prancheta.', 'ok', 6000);
   setTimeout(() => abrirPrancheta(estado.voce.id, true), 600);
 }
-$('subir-nivel').onclick = abrirSubirNivel;
+$('subir-nivel').onclick = () => (ehDH() ? abrirSubirNivel() : abrirFichaGuiadaDnd(true));
 
 $('ver-cartas').onclick = () => { const p = estado.pecas.find((q) => q.id === selecionada); if (p && p.userId) abrirPrancheta(p.userId); };
 $('minhas-cartas').onclick = () => abrirPrancheta(estado.voce.id);
@@ -289,7 +289,7 @@ function painelMeu() {
   pintarAvatar($('meu-avatar'), p.nome, p.avatar, corDe(p));
   $('meu-nome').textContent = p.ficha ? p.nome : 'Personagem ainda não criado';
   $('minhas-cartas').hidden = !(estado.campanha.sistema === 'dh' && p.ficha);
-  $('subir-nivel').hidden = !(estado.campanha.sistema === 'dh' && p.ficha && p.ficha.guia && Number(p.ficha.nivel) < 10);
+  $('subir-nivel').hidden = !(p.ficha && p.ficha.guia && Number(p.ficha.nivel) < (estado.campanha.sistema === 'dh' ? 10 : 20));
   if (!$('subir-nivel').hidden) $('subir-nivel').textContent = '⬆️ Nível ' + (Number(p.ficha.nivel) + 1);
   $('meu-sub').textContent = p.ficha ? [p.ficha.classe, p.ficha.nivel ? 'nível ' + p.ficha.nivel : ''].filter(Boolean).join(' · ') : 'Crie a ficha e escolha a foto';
   $('abrir-ficha').textContent = p.ficha ? '✏️ Ficha e foto' : '✨ Criar meu personagem';

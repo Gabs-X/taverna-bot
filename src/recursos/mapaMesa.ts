@@ -5,10 +5,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
 import { ehAmbiente, type ComandoMusica } from '../lib/ambientes.ts';
 import { type Adversario, notasDoAdversario, sugerirEncontro, CUSTO_TIPO, pontosDeBatalha, custoDe } from '../lib/bestiario.ts';
+import { BESTIARIO_DND, casasDoTamanho, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, type MonstroDnd } from '../lib/bestiarioDnd.ts';
 import { rolar } from '../lib/dados.ts';
 import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
 import { type Criatura } from '../lib/fichaMapa.ts';
-import { aplicarDescanso, medoDoDescanso, MOVIMENTOS_DESCANSO, validarArea, validarRelogio, type Area, type MovimentoDescanso } from '../lib/mesa.ts';
+import { aplicarDescanso, descansoDnd, medoDoDescanso, MOVIMENTOS_DESCANSO, validarArea, validarRelogio, type Area, type MovimentoDescanso } from '../lib/mesa.ts';
 
 /** O que o mapa.ts empresta para as rotas daqui. */
 export type Mesa = {
@@ -97,6 +98,27 @@ function importarAdversario(m: Mesa, a: Adversario) {
   });
 }
 
+/** Monstro do bestiário de D&D vira uma entrada da biblioteca da campanha (se já existe uma com o mesmo nome, usa ela). */
+function importarMonstro(m: Mesa, a: MonstroDnd) {
+  const ja = db.prepare('SELECT id FROM campanha_criaturas WHERE campanha_id = ? AND nome = ? COLLATE NOCASE').get(m.c.id, a.nome.slice(0, 40)) as { id: number } | undefined;
+  if (ja) return ja.id;
+  return m.criarCriatura({
+    tipo: a.categoria === 'NPC' ? 'npc' : 'inimigo',
+    nome: a.nome.slice(0, 40),
+    tamanho: casasDoTamanho(a.tamanho),
+    pv_max: a.pv,
+    defesa: a.ca,
+    ataque: a.ataque,
+    dano: /^(\d{1,2}d\d{1,3}|\d{1,3})([+-](\d{1,2}d\d{1,3}|\d{1,3}))*$/i.test(a.dano) ? a.dano.toLowerCase() : '',
+    limiar_maior: null,
+    limiar_grave: null,
+    notas: notasDoMonstro(a),
+    iniciativa: a.iniciativa,
+  });
+}
+const monstrosDe = (ids: unknown) =>
+  (Array.isArray(ids) ? ids : []).slice(0, 30).map((id) => BESTIARIO_DND.find((a) => a.id === String(id))).filter((a): a is MonstroDnd => !!a);
+
 // ---------- Estado extra para a página ----------
 
 export function estadoDaMesa(m: Pick<Mesa, 'c' | 'userId' | 'souMestre'>) {
@@ -110,7 +132,7 @@ export function estadoDaMesa(m: Pick<Mesa, 'c' | 'userId' | 'souMestre'>) {
     historico: historicoDe(c.guild_id, userId),
     pedidosMusica: souMestre ? (pedidos.get(c.id) ?? []) : (pedidos.get(c.id) ?? []).filter((p) => p.userId === userId),
     roteiro: souMestre ? (db.prepare('SELECT * FROM campanha_roteiro WHERE campanha_id = ? ORDER BY ordem, id').all(c.id) as Record<string, unknown>[]).map((r) => ({ ...r, feito: !!r.feito })) : [],
-    temBestiario: souMestre && c.sistema === 'dh' && bestiario().length > 0,
+    temBestiario: souMestre && (c.sistema === 'dnd' || bestiario().length > 0),
   };
 }
 
@@ -126,6 +148,7 @@ export function esquecerMesa(campanhaId: number) {
 export function lerMesa(m: Mesa, acao: string): Resposta | undefined {
   if (acao === 'bestiario') {
     if (!m.souMestre) return erro(403, 'O bestiário é do mestre.');
+    if (m.c.sistema === 'dnd') return ok({ lista: BESTIARIO_DND });
     return ok({ lista: bestiario(), custos: CUSTO_TIPO });
   }
   if (acao.startsWith('historico/')) {
@@ -170,13 +193,29 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     return ok();
   }
 
-  // ----- Descanso guiado (Daggerheart) -----
+  // ----- Atributos rolados (D&D 3.5): 4d6 tirando o menor, seis vezes, rolados aqui e mostrados no chat -----
+  if (acao === 'ficha/rolar-atributos') {
+    if (c.sistema !== 'dnd') return erro(400, 'Rolar atributos é do D&D.');
+    if (souMestre) return erro(400, 'O mestre não tem ficha na própria mesa.');
+    const valores = Array.from({ length: 6 }, () => rolar('4d6kh3').total).sort((x, y) => y - x);
+    await m.falar(`🎲 Rolou os atributos (4d6, tirando o menor): **${valores.join(', ')}**`, { discord: true });
+    return ok({ valores });
+  }
+
+  // ----- Descanso guiado -----
   if (acao === 'descanso') {
-    if (c.sistema !== 'dh') return erro(400, 'O descanso guiado é do Daggerheart.');
     const alvo = String(b.user ?? userId);
     if (alvo !== userId && !souMestre) return erro(403, 'Você só descansa o seu personagem.');
     const ficha = m.ficha(alvo);
     if (!ficha) return erro(400, 'Crie a ficha antes de descansar.');
+    if (c.sistema === 'dnd') {
+      const r = descansoDnd({ nivel: Number(ficha.nivel), pv_atual: Number(ficha.pv_atual), pv_max: Number(ficha.pv_max) }, b.tipo === 'dia' ? 'dia' : 'noite');
+      db.prepare('UPDATE fichas SET pv_atual = ? WHERE guild_id = ? AND user_id = ?').run(r.pv, c.guild_id, alvo);
+      await m.falar(r.texto, { como: alvo, discord: true });
+      registrarHistorico(c.guild_id, alvo, r.texto);
+      m.avisar();
+      return ok({ texto: r.texto });
+    }
     const tipo = b.tipo === 'longo' ? 'longo' : 'curto';
     const escolhas = (Array.isArray(b.escolhas) ? b.escolhas : []).map(String) as MovimentoDescanso[];
     if (!escolhas.every((e) => MOVIMENTOS_DESCANSO.includes(e))) return erro(400, 'Movimento de descanso desconhecido.');
@@ -382,6 +421,46 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
   }
 
   // ----- Bestiário e encontros -----
+  // D&D 3.5: bestiário do SRD e Nível de Encontro.
+  if (c.sistema === 'dnd' && acao.startsWith('bestiario/')) {
+    if (acao === 'bestiario/importar') {
+      const a = BESTIARIO_DND.find((x) => x.id === String(b.id));
+      if (!a) return erro(404, 'Monstro não encontrado no bestiário.');
+      const total = (db.prepare('SELECT COUNT(*) AS n FROM campanha_criaturas WHERE campanha_id = ?').get(c.id) as { n: number }).n;
+      if (total >= 300) return erro(400, 'A biblioteca chegou a 300 personagens. Apague alguns antes.');
+      const id = importarMonstro(m, a);
+      if (!b.colocar) { m.avisar(); return ok({ id }); }
+      const r = m.colocarCriatura(id, b.x as number | undefined, b.y as number | undefined);
+      m.avisar();
+      return typeof r === 'string' ? erro(400, r) : ok({ id, ...r });
+    }
+    const pjs = Math.max(1, Math.min(8, Math.round(Number(b.pjs) || m.jogadores().length || 4)));
+    const nivel = Math.max(1, Math.min(20, Math.round(Number(b.nivel) || 1)));
+    if (acao === 'bestiario/encontro') {
+      const ajuste = b.maisDificil ? 1 : b.maisFacil ? -1 : 0;
+      const s = sugerirEncontroDnd(BESTIARIO_DND, nivel, pjs, ajuste);
+      return ok({ ids: s.escolhidos.map((a) => a.id), ne: s.ne, alvo: s.alvo, dificuldade: s.dificuldade, pjs, nivel });
+    }
+    if (acao === 'bestiario/pontos') {
+      const ne = nivelDeEncontro(monstrosDe(b.ids).map((a) => a.nd)), alvo = neDoGrupo(nivel, pjs);
+      return ok({ ne, alvo, dificuldade: dificuldadeDoEncontro(ne, alvo) });
+    }
+    if (acao === 'bestiario/colocar-encontro') {
+      const escolhidos = monstrosDe(b.ids);
+      if (!escolhidos.length) return erro(400, 'O encontro está vazio.');
+      const mp = m.mapa(), cx = Number(b.x) || mp.largura / 2, cy = Number(b.y) || mp.altura / 2;
+      const nomes: string[] = [];
+      for (const [k, a] of escolhidos.entries()) {
+        const ang = k * 2.4, raio = mp.grade * (1.2 + 0.45 * Math.sqrt(k));
+        const r = m.colocarCriatura(importarMonstro(m, a), cx + Math.cos(ang) * raio, cy + Math.sin(ang) * raio);
+        if (typeof r === 'string') { m.avisar(); return erro(400, r); }
+        nomes.push(r.nome);
+      }
+      m.avisar();
+      return ok({ nomes });
+    }
+  }
+
   if (acao === 'bestiario/importar') {
     const a = bestiario().find((x) => x.id === String(b.id));
     if (!a) return erro(404, 'Adversário não encontrado no bestiário.');

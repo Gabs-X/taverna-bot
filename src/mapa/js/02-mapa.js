@@ -165,7 +165,9 @@ function fichaCard() {
     for (const k of TRACOS_DH) if (typeof f[k] === 'number') botao(NOMES[k], f[k], dualidade(f[k], NOMES[k]));
   } else {
     for (const k of ATRIBUTOS_DND) if (typeof f[k] === 'number') { const m = Math.floor((f[k] - 10) / 2); botao(NOMES[k] + ' ' + f[k], m, d20(m, NOMES[k])); }
-    for (const k of ['fort', 'ref', 'von', 'bba']) if (typeof f[k] === 'number') botao(NOMES[k], f[k], d20(f[k], NOMES[k]));
+    const atrDe = { fort: 'constituicao', ref: 'destreza', von: 'sabedoria' };
+    for (const k of ['fort', 'ref', 'von', 'bba']) if (typeof f[k] === 'number') { const t = f[k] + (atrDe[k] && typeof f[atrDe[k]] === 'number' ? Math.floor((f[atrDe[k]] - 10) / 2) : 0); botao(NOMES[k], t, d20(t, NOMES[k])); }
+    if (typeof f.destreza === 'number') { const t = Math.floor((f.destreza - 10) / 2) + (Number(f.ini_extra) || 0); botao('Iniciativa', t, d20(t, 'Iniciativa')); }
   }
   $('rotulo-tracos').hidden = !tracos.children.length;
   const dl = $('ficha'); dl.textContent = '';

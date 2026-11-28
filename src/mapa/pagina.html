@@ -297,11 +297,11 @@
   <div class="caixa" style="width:min(560px,100%)">
     <button class="fechar" data-fecha="modal-descanso" title="Fechar (Esc)">✕</button>
     <h2>🏕️ Descansar</h2>
-    <small>Escolha dois movimentos (pode repetir). As cartas usadas voltam a ficar prontas.</small>
-    <div class="linha" style="margin-top:10px"><label class="escondida" style="color:inherit"><input type="radio" name="desc-tipo" id="desc-curto" checked> ☕ Descanso curto</label><label class="escondida" style="color:inherit"><input type="radio" name="desc-tipo" id="desc-longo"> 🏕️ Descanso longo</label></div>
+    <small id="desc-ajuda">Escolha dois movimentos (pode repetir). As cartas usadas voltam a ficar prontas.</small>
+    <div class="linha" id="desc-tipos" style="margin-top:10px"><label class="escondida" style="color:inherit"><input type="radio" name="desc-tipo" id="desc-curto" checked> ☕ Descanso curto</label><label class="escondida" style="color:inherit"><input type="radio" name="desc-tipo" id="desc-longo"> 🏕️ Descanso longo</label></div>
     <div class="opcoes-desc" id="desc-opcoes"></div>
-    <div class="linha"><label class="escondida" style="color:inherit"><input type="checkbox" id="desc-juntos"> 🔥 O grupo se prepara junto (+2 Esperança)</label></div>
-    <div class="linha"><button id="desc-ok" class="btn">Descansar</button></div>
+    <div class="linha" id="desc-linha-juntos"><label class="escondida" style="color:inherit"><input type="checkbox" id="desc-juntos"> 🔥 O grupo se prepara junto (+2 Esperança)</label></div>
+    <div class="linha" id="desc-linha-ok"><button id="desc-ok" class="btn">Descansar</button></div>
   </div>
 </div>
 

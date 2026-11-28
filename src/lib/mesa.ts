@@ -67,6 +67,24 @@ export function aplicarDescanso(
   return { ficha: novo, texto: partes.join(' · ') };
 }
 
+// ---------- Descanso (D&D 3.5) ----------
+
+export type DescansoDnd = 'noite' | 'dia';
+
+/**
+ * Descanso do D&D 3.5 (Livro do Jogador, Cura natural): uma noite de descanso (8 horas) recupera 1 PV por nível;
+ * um dia e uma noite inteiros de repouso, 2 PV por nível. Nunca passa do PV máximo.
+ */
+export function descansoDnd(ficha: { nivel: number; pv_atual: number; pv_max: number }, tipo: DescansoDnd) {
+  const nivel = Math.max(1, ficha.nivel);
+  const ganho = nivel * (tipo === 'dia' ? 2 : 1);
+  const pv = Math.min(ficha.pv_max, ficha.pv_atual + ganho);
+  const titulo = tipo === 'dia' ? '🛏️ Dia inteiro de repouso' : '🌙 Noite de descanso';
+  const curou = pv - ficha.pv_atual;
+  const texto = `${titulo}: ${curou > 0 ? `+${curou} PV (${pv}/${ficha.pv_max})` : `PV já cheio (${pv}/${ficha.pv_max})`} · as magias do dia podem ser preparadas de novo`;
+  return { pv, texto };
+}
+
 /** Medo que o mestre ganha quando o grupo descansa: curto 1d4; longo 1d4 + número de PJs. */
 export const medoDoDescanso = (tipo: 'curto' | 'longo', pjs: number, rolarD4: () => number) => rolarD4() + (tipo === 'longo' ? pjs : 0);
 

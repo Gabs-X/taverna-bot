@@ -1,0 +1,369 @@
+// ======================================================================
+// Ficha guiada do D&D 3.5: raça, classe, atributos, equipamento e nível.
+// Os números são do Livro do Jogador 3.5 (SRD): ajustes de raça, dado de vida, bônus base de ataque
+// e resistências das classes, compra de pontos, armaduras e escudos.
+// ======================================================================
+
+const RACAS_DND = {
+  humano: { nome: 'Humano', aj: {}, tam: 'Médio', desl: '9 m', desc: 'Versátil e ambicioso.', tracos: ['+1 talento no 1º nível', '+4 pontos de perícia no 1º nível e +1 por nível'] },
+  anao: { nome: 'Anão', aj: { constituicao: 2, carisma: -2 }, tam: 'Médio', desl: '6 m', desc: 'Robusto, teimoso e leal.', tracos: ['Visão no escuro 18 m', '+2 nas resistências contra veneno e magias', 'Estabilidade (+4 contra ser derrubado)'] },
+  elfo: { nome: 'Elfo', aj: { destreza: 2, constituicao: -2 }, tam: 'Médio', desl: '9 m', desc: 'Gracioso e de vida longa.', tracos: ['Visão na penumbra', 'Imune a sono mágico, +2 contra encantamentos', '+2 em Observar, Ouvir e Procurar'] },
+  gnomo: { nome: 'Gnomo', aj: { constituicao: 2, forca: -2 }, tam: 'Pequeno', desl: '6 m', desc: 'Curioso, inventivo e brincalhão.', tracos: ['Pequeno: +1 na CA e no ataque', 'Visão na penumbra', '+2 contra ilusões'] },
+  meioelfo: { nome: 'Meio-elfo', aj: {}, tam: 'Médio', desl: '9 m', desc: 'Entre dois mundos, à vontade nos dois.', tracos: ['Visão na penumbra', 'Imune a sono mágico', '+2 em Diplomacia e Obter Informação'] },
+  meioorc: { nome: 'Meio-orc', aj: { forca: 2, inteligencia: -2, carisma: -2 }, tam: 'Médio', desl: '9 m', desc: 'Forte e temido.', tracos: ['Visão no escuro 18 m'] },
+  halfling: { nome: 'Halfling', aj: { destreza: 2, forca: -2 }, tam: 'Pequeno', desl: '6 m', desc: 'Pequeno, sortudo e corajoso.', tracos: ['Pequeno: +1 na CA e no ataque', '+1 em todas as resistências', '+2 contra medo'] },
+};
+// bba: boa (= nível), média (3/4) ou ruim (1/2). boas: resistências boas. arm: armaduras que a classe sabe usar.
+const CLASSES_DND = {
+  barbaro: { nome: 'Bárbaro', dv: 12, bba: 'boa', boas: ['fort'], per: 4, arm: ['leve', 'media'], esc: true, desc: 'Fúria selvagem na linha de frente.' },
+  bardo: { nome: 'Bardo', dv: 6, bba: 'media', boas: ['ref', 'von'], per: 6, arm: ['leve'], esc: true, desc: 'Música mágica, conhecimento e lábia.', magia: 'carisma' },
+  clerigo: { nome: 'Clérigo', dv: 8, bba: 'media', boas: ['fort', 'von'], per: 2, arm: ['leve', 'media', 'pesada'], esc: true, desc: 'Servo divino que cura e expulsa mortos-vivos.', magia: 'sabedoria' },
+  druida: { nome: 'Druida', dv: 8, bba: 'media', boas: ['fort', 'von'], per: 4, arm: ['leve', 'media'], esc: true, desc: 'Magia da natureza e forma selvagem (sem metal).', magia: 'sabedoria' },
+  feiticeiro: { nome: 'Feiticeiro', dv: 4, bba: 'ruim', boas: ['von'], per: 2, arm: [], esc: false, desc: 'Magia arcana de nascença.', magia: 'carisma' },
+  guerreiro: { nome: 'Guerreiro', dv: 10, bba: 'boa', boas: ['fort'], per: 2, arm: ['leve', 'media', 'pesada'], esc: true, desc: 'Mestre das armas e dos talentos de combate.' },
+  ladino: { nome: 'Ladino', dv: 6, bba: 'media', boas: ['ref'], per: 8, arm: ['leve'], esc: false, desc: 'Ataque furtivo, armadilhas e perícias.' },
+  mago: { nome: 'Mago', dv: 4, bba: 'ruim', boas: ['von'], per: 2, arm: [], esc: false, desc: 'Magia arcana estudada no grimório.', magia: 'inteligencia' },
+  monge: { nome: 'Monge', dv: 8, bba: 'media', boas: ['fort', 'ref', 'von'], per: 4, arm: [], esc: false, desc: 'Artes marciais; soma a Sabedoria na CA sem armadura.' },
+  paladino: { nome: 'Paladino', dv: 10, bba: 'boa', boas: ['fort'], per: 2, arm: ['leve', 'media', 'pesada'], esc: true, desc: 'Cavaleiro sagrado: cura pelas mãos e destrói o mal.', magia: 'sabedoria' },
+  ranger: { nome: 'Ranger', dv: 8, bba: 'boa', boas: ['fort', 'ref'], per: 6, arm: ['leve'], esc: true, desc: 'Caçador da natureza com inimigo predileto.', magia: 'sabedoria' },
+};
+const ARMADURAS_DND = {
+  nenhuma: { nome: 'Sem armadura', tipo: '', bonus: 0, maxDes: 99 },
+  acolchoada: { nome: 'Acolchoada', tipo: 'leve', bonus: 1, maxDes: 8 },
+  couro: { nome: 'Couro', tipo: 'leve', bonus: 2, maxDes: 6 },
+  'couro-batido': { nome: 'Couro batido', tipo: 'leve', bonus: 3, maxDes: 5 },
+  camisao: { nome: 'Camisão de cota de malha', tipo: 'leve', bonus: 4, maxDes: 4 },
+  peles: { nome: 'Gibão de peles', tipo: 'media', bonus: 3, maxDes: 4 },
+  brunea: { nome: 'Brunea', tipo: 'media', bonus: 4, maxDes: 3 },
+  'cota-malha': { nome: 'Cota de malha', tipo: 'media', bonus: 5, maxDes: 2 },
+  peitoral: { nome: 'Peitoral de aço', tipo: 'media', bonus: 5, maxDes: 3 },
+  talas: { nome: 'Cota de talas', tipo: 'pesada', bonus: 6, maxDes: 0 },
+  loriga: { nome: 'Loriga segmentada', tipo: 'pesada', bonus: 6, maxDes: 1 },
+  'meia-armadura': { nome: 'Meia armadura', tipo: 'pesada', bonus: 7, maxDes: 0 },
+  batalha: { nome: 'Armadura de batalha', tipo: 'pesada', bonus: 8, maxDes: 1 },
+};
+const ESCUDOS_DND = { nenhum: { nome: 'Sem escudo', bonus: 0 }, broquel: { nome: 'Broquel', bonus: 1 }, leve: { nome: 'Escudo leve', bonus: 1 }, pesado: { nome: 'Escudo pesado', bonus: 2 }, torre: { nome: 'Escudo de corpo', bonus: 4 } };
+const NOME_TIPO_ARM = { leve: 'Leve', media: 'Média', pesada: 'Pesada' };
+const DESC_ATRIBUTO = { forca: 'ataque e dano corpo a corpo', destreza: 'CA, Reflexos, ataque à distância', constituicao: 'PV e Fortitude', inteligencia: 'perícias e magia do mago', sabedoria: 'Vontade, Observar, magia divina', carisma: 'presença, bardo, feiticeiro' };
+// Compra de pontos (Livro do Mestre): custo de cada valor, partindo de 8.
+const CUSTO_PONTOS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 6, 15: 8, 16: 10, 17: 13, 18: 16 };
+const MATRIZ_PADRAO = [15, 14, 13, 12, 10, 8];
+const PASSOS_DND = [{ k: 'raca', nome: 'Raça' }, { k: 'classe', nome: 'Classe' }, { k: 'atributos', nome: 'Atributos' }, { k: 'equipamento', nome: 'Equipamento' }, { k: 'nome', nome: 'Nome e nível' }];
+
+const modDnd = (v) => Math.floor((Number(v) - 10) / 2);
+const bbaDe = (tipo, n) => (tipo === 'boa' ? n : tipo === 'media' ? Math.floor((3 * n) / 4) : Math.floor(n / 2));
+const resBase = (boa, n) => (boa ? 2 + Math.floor(n / 2) : Math.floor(n / 3));
+
+let guiaDnd = null, passoDnd = 0;
+function novoGuiaDnd(p) {
+  const f = p && p.ficha;
+  let s = {};
+  try { s = f && f.guia ? JSON.parse(f.guia) : {}; } catch {}
+  return {
+    raca: s.raca || null, classe: s.classe || null,
+    metodo: s.metodo || 'pontos', orcamento: s.orcamento || 25,
+    base: s.base || (s.metodo === 'pontos' || !s.metodo ? Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, 8])) : {}),
+    rolados: s.rolados || [],
+    aumentos: s.aumentos || {},
+    armadura: s.armadura || null, escudo: s.escudo || 'nenhum',
+    extras: Object.assign({ pv: 0, ca: 0, iniAprimorada: false }, s.extras || {}),
+    nome: (f && f.nome) || '', nivel: (f && f.nivel) || 1,
+  };
+}
+/** Tudo o que a ficha calcula a partir das escolhas. */
+function calcularDnd(g) {
+  const n = Math.max(1, Math.min(20, Number(g.nivel) || 1)), r = RACAS_DND[g.raca], cl = CLASSES_DND[g.classe];
+  const arm = ARMADURAS_DND[g.armadura || 'nenhuma'], esc = ESCUDOS_DND[g.escudo || 'nenhum'];
+  const atr = {};
+  for (const a of ATRIBUTOS_DND) atr[a] = (Number(g.base[a]) || 0) + ((r && r.aj[a]) || 0) + (Number(g.aumentos[a]) || 0);
+  const md = (a) => modDnd(atr[a] || 10);
+  const pequeno = r && r.tam === 'Pequeno';
+  const monge = g.classe === 'monge' && (g.armadura || 'nenhuma') === 'nenhuma' && (g.escudo || 'nenhum') === 'nenhum';
+  const ca = 10 + arm.bonus + esc.bonus + Math.min(md('destreza'), arm.maxDes) + (pequeno ? 1 : 0) + (monge ? Math.max(0, md('sabedoria')) + Math.floor(n / 5) : 0) + (Number(g.extras.ca) || 0);
+  let pv = null;
+  if (cl) { pv = Math.max(1, cl.dv + md('constituicao')); for (let i = 2; i <= n; i++) pv += Math.max(1, cl.dv / 2 + 1 + md('constituicao')); pv += Number(g.extras.pv) || 0; }
+  const halfling = g.raca === 'halfling' ? 1 : 0;
+  const porNivel = cl ? Math.max(1, cl.per + md('inteligencia')) + (g.raca === 'humano' ? 1 : 0) : 0;
+  return {
+    nivel: n, atr, ca, pv_max: pv,
+    bba: cl ? bbaDe(cl.bba, n) : null,
+    fort: cl ? resBase(cl.boas.includes('fort'), n) + halfling : null,
+    ref: cl ? resBase(cl.boas.includes('ref'), n) + halfling : null,
+    von: cl ? resBase(cl.boas.includes('von'), n) + halfling : null,
+    ini_extra: g.extras.iniAprimorada ? 4 : 0,
+    pericias: cl ? porNivel * 4 + porNivel * (n - 1) : null,
+    talentos: 1 + Math.floor(n / 3) + (g.raca === 'humano' ? 1 : 0) + (g.classe === 'guerreiro' ? 1 + Math.floor(n / 2) : 0),
+    aumentos: Math.floor(n / 4), pequeno, monge,
+    semProficiencia: !!cl && ((arm.tipo && !cl.arm.includes(arm.tipo)) || ((g.escudo || 'nenhum') !== 'nenhum' && (!cl.esc || (g.escudo === 'torre' && g.classe !== 'guerreiro')))),
+  };
+}
+function pontosGastos(g) { return ATRIBUTOS_DND.reduce((t, a) => t + (CUSTO_PONTOS[g.base[a]] ?? 0), 0); }
+function atributosOk(g) {
+  if (g.metodo === 'pontos') return ATRIBUTOS_DND.every((a) => CUSTO_PONTOS[g.base[a]] !== undefined) && pontosGastos(g) <= g.orcamento;
+  const valores = g.metodo === 'matriz' ? MATRIZ_PADRAO : g.rolados;
+  if (valores.length !== 6) return false;
+  const resta = [...valores];
+  for (const a of ATRIBUTOS_DND) { const i = resta.indexOf(Number(g.base[a])); if (g.base[a] === undefined || i < 0) return false; resta.splice(i, 1); }
+  return true;
+}
+function pendenciasDnd(g) {
+  const c = calcularDnd(g), aum = Object.values(g.aumentos).reduce((t, v) => t + (Number(v) || 0), 0);
+  const lista = [['Raça', !!g.raca], ['Classe', !!g.classe], ['Atributos', atributosOk(g)], ['Armadura e escudo', !!g.armadura], ['Nome', !!String(g.nome).trim()]];
+  if (c.aumentos) lista.push([`${c.aumentos} aumento${c.aumentos > 1 ? 's' : ''} de atributo`, aum === c.aumentos]);
+  return lista;
+}
+
+/** D&D abre a ficha guiada; quem já tinha ficha feita à mão continua no formulário (para não perder nada). */
+function abrirFichaGuiadaDnd(subir) {
+  const p = minhaPeca(); if (!p) return;
+  if (p.ficha && !p.ficha.guia && !subir) return abrirFichaLivre();
+  guiaDnd = novoGuiaDnd(p);
+  if (subir) guiaDnd.nivel = Math.min(20, Number(p.ficha.nivel) + 1);
+  const pend = pendenciasDnd(guiaDnd), primeiro = pend.findIndex(([, ok]) => !ok);
+  passoDnd = subir ? PASSOS_DND.length - 1 : p.ficha ? 0 : Math.max(0, Math.min(PASSOS_DND.length - 1, primeiro < 0 ? 0 : primeiro));
+  $('mf-titulo').textContent = subir ? `⬆️ ${p.nome} sobe para o nível ${guiaDnd.nivel}` : p.ficha ? '✏️ ' + p.nome : '✨ Crie o seu personagem';
+  $('mf-sub').textContent = 'D&D 3.5 · ' + estado.campanha.nome + ' · a ficha se preenche sozinha conforme você escolhe';
+  $('modal-ficha').querySelector('.caixa').classList.add('guia');
+  $('mf-livre').hidden = true; $('mf-guia').hidden = false;
+  desenharGuiaDnd();
+  $('modal-ficha').hidden = false;
+}
+
+let resumoDndAnterior = {};
+function desenharGuiaDnd() {
+  const g = guiaDnd, calc = calcularDnd(g), pend = pendenciasDnd(g), caixa = $('mf-guia');
+  caixa.textContent = '';
+  const topo = el('div', 'guia-topo');
+  const livre = el('button', 'trocar', '✍️ Prefiro preencher tudo à mão (multiclasse, raças de outros livros)'); livre.type = 'button'; livre.onclick = usarFormularioLivre;
+  topo.append(livre); caixa.append(topo);
+  const passos = el('div', 'passos'), feito = [pend[0][1], pend[1][1], pend[2][1], pend[3][1], pend.slice(4).every(([, ok]) => ok)];
+  PASSOS_DND.forEach((ps, i) => {
+    const b = el('button', (i === passoDnd ? 'atual ' : '') + (feito[i] ? 'feito' : '')); b.type = 'button';
+    const nn = el('span', 'n'); nn.append(el('span', '', String(i + 1)));
+    b.append(nn, document.createTextNode(ps.nome)); b.onclick = () => { passoDnd = i; desenharGuiaDnd(); };
+    passos.append(b);
+  });
+  caixa.append(passos);
+  const corpo = el('div', 'guia-corpo'), passo = el('div', 'guia-passo');
+  corpo.append(passo, resumoDnd(calc, pend)); caixa.append(corpo);
+  [passoRacaDnd, passoClasseDnd, passoAtributosDnd, passoEquipDnd, passoNomeDnd][passoDnd](passo, calc);
+  const nav = el('div', 'guia-nav');
+  if (passoDnd > 0) { const v = el('button', 'btn sec', '◀ Voltar'); v.type = 'button'; v.onclick = () => { passoDnd--; desenharGuiaDnd(); }; nav.append(v); }
+  nav.append(el('span', 'esp'));
+  if (passoDnd < PASSOS_DND.length - 1) { const a = el('button', 'btn sec', 'Próximo ▶'); a.type = 'button'; a.onclick = () => { passoDnd++; desenharGuiaDnd(); }; nav.append(a); }
+  const salvar = el('button', 'btn', '💾 Salvar personagem'); salvar.type = 'button'; salvar.onclick = () => salvarFichaDnd().catch(() => {});
+  nav.append(salvar);
+  passo.append(nav);
+}
+function resumoDnd(calc, pend) {
+  const g = guiaDnd, r = el('div', 'resumo');
+  r.append(el('h4', '', g.nome || 'Seu personagem'));
+  r.append(el('div', 'quem', `${g.raca ? RACAS_DND[g.raca].nome : '—'} · ${g.classe ? CLASSES_DND[g.classe].nome : '—'} · nível ${calc.nivel}`));
+  const grade = el('div', 'grade-r'), ini = modDnd(calc.atr.destreza || 10) + calc.ini_extra;
+  const caixas = [['CA', calc.ca], ['PV', calc.pv_max ?? '—'], ['Ataque base', calc.bba === null ? '—' : sinal(calc.bba)], ['Fortitude', calc.fort === null ? '—' : sinal(calc.fort + modDnd(calc.atr.constituicao || 10))],
+    ['Reflexos', calc.ref === null ? '—' : sinal(calc.ref + modDnd(calc.atr.destreza || 10))], ['Vontade', calc.von === null ? '—' : sinal(calc.von + modDnd(calc.atr.sabedoria || 10))],
+    ['Iniciativa', sinal(ini)], ['Perícias', calc.pericias ?? '—'], ['Talentos', calc.talentos]];
+  for (const [k, v] of caixas) { const c = el('div', 'cx' + (resumoDndAnterior[k] !== undefined && resumoDndAnterior[k] !== v ? ' muda' : '')); c.append(el('b', '', String(v)), el('small', '', k)); grade.append(c); resumoDndAnterior[k] = v; }
+  r.append(grade);
+  const at = el('div', 'grade-r'); at.style.marginTop = '6px';
+  for (const a of ATRIBUTOS_DND) { const c = el('div', 'cx'), v = calc.atr[a]; c.append(el('b', '', v ? `${v} (${sinal(modDnd(v))})` : '—'), el('small', '', NOMES[a])); at.append(c); }
+  r.append(at);
+  if (calc.semProficiencia) r.append(el('div', 'arma-resumo', '⚠️ A classe não sabe usar essa armadura ou escudo: penalidade nos ataques.'));
+  const falta = el('ul', 'falta');
+  for (const [n, ok] of pend) falta.append(el('li', ok ? 'ok' : 'nao', n));
+  r.append(falta);
+  return r;
+}
+
+function passoRacaDnd(p) {
+  tituloPasso(p, 'Escolha a sua raça', 'A raça muda os atributos, o tamanho e dá habilidades próprias.');
+  const op = el('div', 'opcoes');
+  for (const [k, r] of Object.entries(RACAS_DND)) {
+    const b = el('button', 'opcao' + (guiaDnd.raca === k ? ' sel' : '')); b.type = 'button';
+    const aj = Object.entries(r.aj).map(([a, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${abreviarAtr(a)}`).join(', ') || 'sem ajuste de atributo';
+    b.append(el('b', '', r.nome), el('small', '', r.desc));
+    const st = el('div'); st.style.marginTop = '6px';
+    for (const [n, v] of [['', aj], ['', r.tam + ' · ' + r.desl]]) { const s = el('span', 'stat'); s.append(document.createTextNode(n), el('b', '', v)); st.append(s); }
+    b.append(st, el('small', '', r.tracos.join(' · ')));
+    b.onclick = () => { guiaDnd.raca = k; desenharGuiaDnd(); };
+    op.append(b);
+  }
+  p.append(op);
+}
+const abreviarAtr = (a) => NOMES[a].slice(0, 3).toUpperCase();
+
+function passoClasseDnd(p) {
+  tituloPasso(p, 'Escolha a sua classe', 'A classe define o dado de vida, o ataque base, as resistências boas e as armaduras que você sabe usar. Para multiclasse, use o formulário à mão.');
+  const op = el('div', 'opcoes');
+  for (const [k, c] of Object.entries(CLASSES_DND)) {
+    const b = el('button', 'opcao' + (guiaDnd.classe === k ? ' sel' : '')); b.type = 'button';
+    b.append(el('b', '', c.nome), el('small', '', c.desc));
+    const st = el('div'); st.style.marginTop = '6px';
+    for (const [n, v] of [['DV ', 'd' + c.dv], ['Ataque ', { boa: 'bom', media: 'médio', ruim: 'fraco' }[c.bba]], ['Perícias ', c.per + '/nível']]) { const s = el('span', 'stat'); s.append(document.createTextNode(n), el('b', '', v)); st.append(s); }
+    const chips = el('div', 'chips');
+    for (const r of c.boas) { const ch = el('span', 'chip-dom', NOMES[r]); ch.style.background = '#6b4a2c'; chips.append(ch); }
+    if (c.magia) { const ch = el('span', 'chip-dom', '✨ ' + NOMES[c.magia]); ch.style.background = '#2b5f8f'; chips.append(ch); }
+    b.append(st, chips);
+    b.onclick = () => { guiaDnd.classe = k; desenharGuiaDnd(); };
+    op.append(b);
+  }
+  p.append(op);
+}
+
+function passoAtributosDnd(p, calc) {
+  const g = guiaDnd;
+  tituloPasso(p, 'Defina os atributos', 'Escolha como o mestre quer: compra de pontos, matriz padrão ou rolagem (4d6 tirando o menor, rolada pelo servidor e mostrada no chat). Os ajustes de raça entram sozinhos.');
+  const metodos = el('div', 'bolsa');
+  for (const [k, n] of [['pontos', '🧮 Compra de pontos'], ['matriz', '📋 Matriz padrão'], ['rolagem', '🎲 Rolagem']]) {
+    const b = el('button', 'btn ' + (g.metodo === k ? '' : 'sec'), n); b.type = 'button';
+    b.onclick = () => { if (g.metodo === k) return; g.metodo = k; g.base = k === 'pontos' ? Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, 8])) : {}; desenharGuiaDnd(); };
+    metodos.append(b);
+  }
+  p.append(metodos);
+  const grade = el('div', 'tracos-guia');
+  if (g.metodo === 'pontos') {
+    const gastos = pontosGastos(g), linha = el('div', 'bolsa');
+    linha.append(el('small', '', 'Pontos:'), el('span', 'v' + (gastos > g.orcamento ? ' usado' : ''), `${gastos} / ${g.orcamento}`));
+    const orc = el('select'); orc.style.width = 'auto';
+    for (const [v, t] of [[25, '25 (padrão)'], [28, '28 (desafiador)'], [32, '32 (heroico)'], [22, '22 (comum)'], [15, '15 (baixo)']]) orc.append(new Option(t, String(v)));
+    orc.value = String(g.orcamento); orc.onchange = () => { g.orcamento = Number(orc.value); desenharGuiaDnd(); };
+    linha.append(orc, el('small', '', 'Todos começam em 8; o 15 custa 8 pontos, o 18 custa 16.'));
+    p.append(linha);
+    for (const a of ATRIBUTOS_DND) {
+      const c = el('div', 'traco-g'), v = Number(g.base[a]) || 8;
+      const topo = el('div', 'nome'); topo.append(el('span', '', NOMES[a]), el('span', 'final', `${calc.atr[a]} (${sinal(modDnd(calc.atr[a]))})`));
+      c.append(topo, el('small', '', DESC_ATRIBUTO[a]));
+      const av = el('div', 'avanco'), menos = el('button', '', '−'), mais = el('button', '', '+'); menos.type = mais.type = 'button';
+      menos.disabled = v <= 8; mais.disabled = v >= 18;
+      menos.onclick = () => { g.base[a] = Math.max(8, v - 1); desenharGuiaDnd(); };
+      mais.onclick = () => { g.base[a] = Math.min(18, v + 1); desenharGuiaDnd(); };
+      av.append(document.createTextNode('Base'), menos, el('b', '', String(v)), mais, el('small', '', ` custo ${CUSTO_PONTOS[v]}`));
+      c.append(av); grade.append(c);
+    }
+  } else {
+    const valores = g.metodo === 'matriz' ? MATRIZ_PADRAO : g.rolados;
+    const bolsa = el('div', 'bolsa'); bolsa.append(el('small', '', 'Valores:'));
+    const resta = [...valores];
+    for (const a of ATRIBUTOS_DND) { const i = resta.indexOf(Number(g.base[a])); if (g.base[a] !== undefined && i >= 0) resta.splice(i, 1); }
+    const sobra = [...resta];
+    for (const v of valores) { const i = sobra.indexOf(v); bolsa.append(el('span', 'v' + (i < 0 ? ' usado' : ''), String(v))); if (i >= 0) sobra.splice(i, 1); }
+    if (g.metodo === 'rolagem') {
+      const rolar = el('button', 'btn', g.rolados.length ? '🎲 Rolar de novo' : '🎲 Rolar os atributos'); rolar.type = 'button';
+      rolar.title = 'O servidor rola 6 vezes 4d6 (tira o menor) e mostra no chat da mesa';
+      rolar.onclick = () => post('ficha/rolar-atributos', {}).then((r) => { g.rolados = r.valores; g.base = {}; desenharGuiaDnd(); }).catch(() => {});
+      bolsa.append(el('span', 'esp'), rolar); bolsa.querySelector('.esp').style.flex = '1';
+      if (!g.rolados.length) bolsa.append(el('small', '', 'Ainda não rolou.'));
+    }
+    const sug = el('button', 'btn sec', '✨ Sugestão rápida'); sug.type = 'button'; sug.disabled = valores.length !== 6;
+    sug.title = 'Põe o maior valor no atributo principal da classe e distribui o resto';
+    sug.onclick = () => {
+      const cl = CLASSES_DND[g.classe] || {}, principal = cl.magia || (g.classe === 'ladino' || g.classe === 'ranger' || g.classe === 'monge' ? 'destreza' : 'forca');
+      const ordem = [principal, ...['constituicao', 'destreza', 'forca', 'sabedoria', 'inteligencia', 'carisma'].filter((x) => x !== principal)];
+      const vs = [...valores].sort((x, y) => y - x); g.base = {}; ordem.forEach((x, i) => { g.base[x] = vs[i]; }); desenharGuiaDnd();
+    };
+    bolsa.append(sug);
+    p.append(bolsa);
+    for (const a of ATRIBUTOS_DND) {
+      const c = el('div', 'traco-g'), atual = g.base[a];
+      const topo = el('div', 'nome'); topo.append(el('span', '', NOMES[a]), el('span', 'final', atual === undefined ? '—' : `${calc.atr[a]} (${sinal(modDnd(calc.atr[a]))})`));
+      c.append(topo, el('small', '', DESC_ATRIBUTO[a]));
+      const s = el('select'); s.append(new Option('escolher…', ''));
+      const disp = [...resta]; if (atual !== undefined) disp.push(Number(atual));
+      for (const v of [...new Set(disp)].sort((x, y) => y - x)) s.append(new Option(String(v), String(v)));
+      s.value = atual === undefined ? '' : String(atual);
+      s.onchange = () => { if (s.value === '') delete g.base[a]; else g.base[a] = Number(s.value); desenharGuiaDnd(); };
+      c.append(s); grade.append(c);
+    }
+  }
+  p.append(grade);
+  const r = g.raca && RACAS_DND[g.raca];
+  if (r && Object.keys(r.aj).length) p.append(el('p', 'ajuda', `Ajustes de ${r.nome} já somados: ` + Object.entries(r.aj).map(([a, v]) => `${sinal(v)} ${NOMES[a]}`).join(', ') + '.'));
+}
+
+function passoEquipDnd(p, calc) {
+  const g = guiaDnd, cl = CLASSES_DND[g.classe];
+  tituloPasso(p, 'Armadura e escudo', 'A armadura soma na CA, mas limita o bônus de Destreza. Armaduras que a sua classe não sabe usar aparecem marcadas.');
+  const op = el('div', 'opcoes'), modDes = modDnd(calc.atr.destreza || 10);
+  for (const [k, a] of Object.entries(ARMADURAS_DND)) {
+    const sabe = !a.tipo || !cl || cl.arm.includes(a.tipo);
+    const b = el('button', 'opcao' + (g.armadura === k ? ' sel' : '') + (sabe ? '' : ' bloqueada')); b.type = 'button';
+    b.append(el('b', '', a.nome), el('small', '', a.tipo ? NOME_TIPO_ARM[a.tipo] : g.classe === 'monge' ? 'O monge soma a Sabedoria na CA' : 'Só a Destreza'));
+    const st = el('div'); st.style.marginTop = '6px';
+    for (const [n, v] of [['CA ', '+' + a.bonus], ['Des máx. ', a.maxDes === 99 ? '—' : '+' + a.maxDes]]) { const s = el('span', 'stat'); s.append(document.createTextNode(n), el('b', '', v)); st.append(s); }
+    b.append(st);
+    if (!sabe) b.append(el('small', 'motivo-op', 'Sem proficiência'));
+    else if (a.maxDes < modDes) b.append(el('small', '', `Corta ${modDes - a.maxDes} da sua Destreza na CA`));
+    b.onclick = () => { g.armadura = k; desenharGuiaDnd(); };
+    op.append(b);
+  }
+  p.append(op);
+  p.append(el('div', 'rotulo-sec', 'Escudo'));
+  const es = el('div', 'opcoes');
+  for (const [k, e] of Object.entries(ESCUDOS_DND)) {
+    const sabe = k === 'nenhum' || !cl || (cl.esc && (k !== 'torre' || g.classe === 'guerreiro'));
+    const b = el('button', 'opcao' + (g.escudo === k ? ' sel' : '') + (sabe ? '' : ' bloqueada')); b.type = 'button';
+    b.append(el('b', '', e.nome), el('small', '', e.bonus ? `+${e.bonus} na CA` : 'Mão livre'));
+    if (!sabe) b.append(el('small', 'motivo-op', 'Sem proficiência'));
+    b.onclick = () => { g.escudo = k; desenharGuiaDnd(); };
+    es.append(b);
+  }
+  p.append(es);
+  if (estado.livro) { const lv = el('button', 'btn sec', '📖 Abrir o livro de regras'); lv.type = 'button'; lv.style.marginTop = '10px'; lv.onclick = () => abrirLivro(); p.append(lv); }
+}
+
+function passoNomeDnd(p, calc) {
+  const g = guiaDnd;
+  tituloPasso(p, 'Nome, nível e retrato', 'PV: o máximo do dado no 1º nível e a média nos seguintes (já com a Constituição). Rolou os PV na mesa? Ajuste a diferença abaixo.');
+  const linha = el('div', 'form-grade');
+  const cn = el('label', 'campo largo'); cn.append(document.createTextNode('Nome do personagem *'));
+  const nome = el('input'); nome.type = 'text'; nome.maxLength = 60; nome.value = g.nome; nome.placeholder = 'Thoradin Barba-de-Ferro'; nome.oninput = () => { g.nome = nome.value; }; nome.onchange = () => desenharGuiaDnd();
+  cn.append(nome);
+  const cv = el('label', 'campo'); cv.append(document.createTextNode('Nível'));
+  const nv = el('input'); nv.type = 'number'; nv.min = 1; nv.max = 20; nv.value = String(g.nivel); nv.onchange = () => { g.nivel = Math.max(1, Math.min(20, Number(nv.value) || 1)); desenharGuiaDnd(); };
+  cv.append(nv); linha.append(cn, cv); p.append(linha);
+  if (calc.aumentos) {
+    const feitos = Object.values(g.aumentos).reduce((t, v) => t + (Number(v) || 0), 0);
+    p.append(el('div', 'rotulo-sec', `Aumentos de atributo (nos níveis 4, 8, 12, 16 e 20): ${feitos} de ${calc.aumentos}`));
+    const av = el('div', 'avancos');
+    for (const a of ATRIBUTOS_DND) {
+      const c = el('div', 'contador'), n = Number(g.aumentos[a]) || 0, m = el('button', '', '−'), s = el('button', '', '+'); m.type = s.type = 'button';
+      m.onclick = () => { g.aumentos[a] = Math.max(0, n - 1); desenharGuiaDnd(); };
+      s.onclick = () => { if (feitos < calc.aumentos) { g.aumentos[a] = n + 1; desenharGuiaDnd(); } };
+      c.append(el('span', '', NOMES[a]), el('span'), m, el('b', '', '+' + n), s); av.append(c);
+    }
+    p.append(av);
+  }
+  p.append(el('div', 'rotulo-sec', 'Ajustes'));
+  const aj = el('div', 'avancos');
+  for (const [k, r, min, max] of [['pv', 'PV a mais ou a menos', -200, 200], ['ca', 'CA extra (itens, talentos)', -10, 20]]) {
+    const c = el('div', 'contador'), n = Number(g.extras[k]) || 0, m = el('button', '', '−'), s = el('button', '', '+'); m.type = s.type = 'button';
+    m.onclick = () => { g.extras[k] = Math.max(min, n - 1); desenharGuiaDnd(); }; s.onclick = () => { g.extras[k] = Math.min(max, n + 1); desenharGuiaDnd(); };
+    c.append(el('span', '', r), el('span'), m, el('b', '', sinal(n)), s); aj.append(c);
+  }
+  const ini = el('label', 'contador'), ck = el('input'); ck.type = 'checkbox'; ck.checked = !!g.extras.iniAprimorada;
+  ck.onchange = () => { g.extras.iniAprimorada = ck.checked; desenharGuiaDnd(); };
+  ini.append(ck, el('span', '', 'Talento Iniciativa Aprimorada (+4)')); aj.append(ini);
+  p.append(aj);
+  p.append(el('p', 'ajuda', `Você tem ${calc.pericias ?? '—'} pontos de perícia e ${calc.talentos} talento(s) até aqui. As graduações das perícias vão no Discord: /ficha pericias.`));
+  const foto = el('div', 'foto-edit'), avt = el('div', 'avatar'), mp = minhaPeca();
+  pintarAvatar(avt, g.nome || 'Personagem', mp && mp.avatar, mp && corDe(mp));
+  const botoes = el('div'); const lb = el('label', 'btn sec', '🖼️ Escolher retrato'); lb.htmlFor = 'mf-arquivo';
+  botoes.append(lb, el('div', 'mudo', 'Aparece na sua peça, no chat e no Discord.'));
+  foto.append(avt, botoes); p.append(foto);
+}
+
+async function salvarFichaDnd() {
+  const g = guiaDnd, calc = calcularDnd(g), pend = pendenciasDnd(g), faltando = pend.filter(([, ok]) => !ok).map(([n]) => n);
+  if (!g.classe || !String(g.nome).trim()) { aviso('Falta ' + (!g.classe ? 'escolher a classe' : 'o nome do personagem') + '.', 'erro'); passoDnd = !g.classe ? 1 : 4; return desenharGuiaDnd(); }
+  if (!atributosOk(g)) { aviso('Os atributos ainda não estão completos.', 'erro'); passoDnd = 2; return desenharGuiaDnd(); }
+  const antes = minhaPeca() && minhaPeca().ficha;
+  await post('ficha', {
+    nome: g.nome.trim(), classe: CLASSES_DND[g.classe].nome, raca: g.raca ? RACAS_DND[g.raca].nome : '', nivel: calc.nivel,
+    ...Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, Math.max(1, Math.min(50, calc.atr[a]))])),
+    pv_max: Math.max(1, Math.min(999, calc.pv_max)), ca: Math.max(1, Math.min(80, calc.ca)), bba: calc.bba, fort: calc.fort, ref: calc.ref, von: calc.von, ini_extra: calc.ini_extra,
+    guia: JSON.stringify({ raca: g.raca, classe: g.classe, metodo: g.metodo, orcamento: g.orcamento, base: g.base, rolados: g.rolados, aumentos: g.aumentos, armadura: g.armadura, escudo: g.escudo, extras: g.extras }),
+  });
+  $('modal-ficha').hidden = true;
+  const subiu = antes && Number(antes.nivel) < calc.nivel;
+  aviso(faltando.length ? '💾 Salvo! Ainda falta: ' + faltando.join(', ') + '.' : subiu ? `⬆️ Nível ${calc.nivel}! PV ${calc.pv_max}, ataque base ${sinal(calc.bba)}.` : '💾 Personagem pronto!', faltando.length ? '' : 'ok', 6000);
+}
