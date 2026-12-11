@@ -38,8 +38,13 @@ antes="$(git rev-parse HEAD)"
 # Avisa o supervisor para não religar o bot no meio da troca (o npm ci apaga o node_modules antes de reinstalar).
 mkdir -p dados
 touch dados/atualizando
-trap 'rm -f dados/atualizando' EXIT
+# Renova a marca a cada minuto: num npm ci demorado o supervisor não a toma por resto de atualização morta.
+( while sleep 60; do touch dados/atualizando; done ) &
+renovar=$!
+trap 'kill $renovar 2>/dev/null; rm -f dados/atualizando' EXIT
 git merge --ff-only --quiet "$alvo"
 # Dependências mudaram: instala antes de o supervisor reiniciar o bot.
-if ! git diff --quiet "$antes" HEAD -- package-lock.json; then npm ci --silent; fi
+# Só o número da versão mudou (todo lançamento muda): não precisa reinstalar nada.
+deps() { git show "$1:package-lock.json" | node -e 'let d=""; process.stdin.on("data", (c) => (d += c)).on("end", () => { const j = JSON.parse(d); delete j.version; if (j.packages?.[""]) delete j.packages[""].version; process.stdout.write(JSON.stringify(j)); });'; }
+if [[ "$(deps "$antes")" != "$(deps HEAD)" ]]; then npm ci --silent; fi
 echo "Atualizado para $rotulo: $(git log -1 --format='%h %s')"
