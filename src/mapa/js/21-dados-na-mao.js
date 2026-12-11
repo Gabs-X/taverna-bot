@@ -192,6 +192,7 @@ function somDado(forca, batidas = 1) {
 /** Conta para a mesa que estou chacoalhando (com a força), para todos sentirem o suspense. */
 function avisarChacoalho(fase) {
   mao.vivoEm = performance.now();
+  if (escondida()) return; // rolagem escondida do mestre: a mesa não pode nem saber que ele está rolando
   post('efeito', { tipo: 'chacoalho', fase, forca: Math.round(mao.energia), dados: mao.dados, dualidade: mao.dualidade }).catch(() => {});
 }
 
