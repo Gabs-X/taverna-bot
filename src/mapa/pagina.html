@@ -221,8 +221,10 @@
     <section id="painel-biblioteca" hidden>
       <h2>Biblioteca de personagens</h2>
       <div class="filtros" id="filtros"><button data-f="todos" class="on">Todos</button><button data-f="npc">🎭 NPCs</button><button data-f="inimigo">👹 Inimigos</button></div>
+      <select id="filtro-cat" hidden title="Filtrar pelo papel (aliado, chefe...)" style="margin:4px 0 6px"></select>
       <div id="biblioteca"></div>
       <div class="linha"><button id="nova-npc" class="btn sec">+ NPC</button><button id="nova-inimigo" class="btn sec">+ Inimigo</button></div>
+      <div class="linha"><button id="abrir-npcs" class="btn sec" title="Seus NPCs guardados (valem em todas as campanhas) e NPCs prontos com ficha">📚 Minha biblioteca</button></div>
       <div class="mudo" style="margin-top:6px">Arraste da lista para o mapa (ou use 📍). Cada cópia ganha um número e a sua própria vida.</div>
     </section>
     <section id="painel-grupo">
@@ -514,6 +516,16 @@
   </div>
 </div>
 
+<div class="modal" id="modal-npcs" hidden>
+  <div class="caixa">
+    <button class="fechar" data-fecha="modal-npcs" title="Fechar (Esc)">✕</button>
+    <h2>📚 Biblioteca de NPCs</h2>
+    <small>Os seus guardados valem em todas as suas campanhas. Ao trazer, vira uma cópia na biblioteca desta campanha.</small>
+    <div class="filtros" id="npcs-abas"><button data-a="meus" class="on">📚 Meus guardados</button><button data-a="prontos">⭐ Prontos com ficha</button></div>
+    <div id="npcs-lista" class="npcs-lista"></div>
+  </div>
+</div>
+
 <div class="modal" id="modal-criatura" hidden>
   <div class="caixa">
     <button class="fechar" data-fecha="modal-criatura" title="Fechar (Esc)">✕</button>
@@ -527,6 +539,7 @@
       </div>
     </div>
     <form id="mc-form" autocomplete="off"></form>
+    <div id="mc-ficha" class="mc-ficha" hidden></div>
     <div class="acoes"><button class="btn perigo" id="mc-apagar" hidden>🗑️ Apagar</button><span style="flex:1"></span><button class="btn sec" data-fecha="modal-criatura">Cancelar</button><button class="btn" id="mc-salvar">💾 Salvar</button></div>
   </div>
 </div>

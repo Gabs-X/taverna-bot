@@ -116,14 +116,29 @@ function desenharAtaqueDnd() {
     ataques = calc.ataques;
     if (!ataques.length) { corpo.append(el('p', 'mudo', 'Sua ficha não tem armas. Adicione no passo Armadura e armas.')); return; }
   }
+  // Mestre: escolhe aqui por quem ataca. NPC ou inimigo com ficha completa ataca com as armas da ficha dele.
+  let npcF = null;
+  if (mestre) {
+    const como = el('select'); como.id = 'ad-como';
+    for (const o of $('ataque-como').options) como.append(new Option(o.textContent, o.value));
+    como.value = $('ataque-como').value;
+    como.onchange = () => { $('ataque-como').value = como.value; desenharAtaqueDnd(); };
+    const lc = el('label', 'campo largo'); lc.append(document.createTextNode('Quem ataca'), como); corpo.append(lc);
+    const quem = pecaComFichaDnd(estado.pecas.find((q) => q.id === Number(como.value)));
+    if (quem && quem.npcComFicha) {
+      ({ g, calc } = fichaCalculadaDnd(quem));
+      if (calc.ataques.length) { npcF = quem; ataques = calc.ataques; }
+    }
+  }
+  const usaFicha = !mestre || !!npcF; // armas calculadas pela ficha (do jogador ou do NPC)
   const sel = el('select'); sel.id = 'ad-arma';
-  if (mestre) sel.append(new Option('Ataque da biblioteca do NPC', ''));
+  if (!usaFicha) sel.append(new Option('Ataque da biblioteca do NPC', ''));
   else ataques.forEach((a, i) => sel.append(new Option(`${a.nome}: ${a.sequencia} · ${a.dano} · ${a.decisivo}`, String(i))));
   if (!mestre && ataqueDnd_.armaId !== undefined) { const i = ataques.findIndex((a) => a.id === ataqueDnd_.armaId); if (i >= 0) sel.value = String(i); }
   corpo.append(sel);
   const opc = el('div', 'ad-opcoes');
   const ck = (id, rot, dica, marcado) => { const l = el('label', 'contador'), c = el('input'); c.type = 'checkbox'; c.id = id; c.checked = !!marcado; l.append(c, el('span', '', rot)); if (dica) l.title = dica; opc.append(l); return c; };
-  const arma = () => (mestre ? null : ataques[Number(sel.value)]);
+  const arma = () => (usaFicha ? ataques[Number(sel.value)] : null);
   const total = ck('ad-total', 'Ataque total', 'Todos os ataques do bônus base alto (+6/+1...). Precisa da ação de rodada completa.');
   const flanq = ck('ad-flanq', 'Flanqueando (+2)', 'Um aliado do outro lado do alvo');
   const fatigado = eu && efeitosDaPeca(eu.id).some((e) => e.efeito === 'fatigado' || e.efeito === 'exausto');
@@ -136,7 +151,7 @@ function desenharAtaqueDnd() {
   if (!mestre && g.classe === 'barbaro') { const fu = furia = ck('ad-furia', '😡 Com Fúria', 'Entra em Fúria antes de atacar (se ainda não estiver)', emFuria(eu)); if (emFuria(eu)) fu.disabled = true; }
   corpo.append(opc);
   const linha = el('div', 'linha');
-  if (!mestre && temTalento(g, 'ataque-poderoso')) {
+  if (usaFicha && temTalento(g, 'ataque-poderoso')) {
     const l = el('label', 'contador'); l.append(el('span', '', '💪 Ataque Poderoso'));
     const n = el('input'); n.type = 'number'; n.id = 'ad-poderoso'; n.min = 0; n.max = calc.bba; n.value = '0'; n.style.width = '60px';
     l.title = `Tira até ${calc.bba} do ataque e soma no dano (o dobro com arma de duas mãos)`; l.append(n); linha.append(l);
@@ -144,7 +159,7 @@ function desenharAtaqueDnd() {
   const bx = el('label', 'contador'); bx.append(el('span', '', 'Bônus extra'));
   const bi = el('input'); bi.type = 'number'; bi.id = 'ad-extra'; bi.value = '0'; bi.style.width = '60px'; bi.title = 'Circunstância: terreno elevado +1, cobertura do alvo −4...';
   bx.append(bi); linha.append(bx);
-  if (mestre) {
+  if (!usaFicha) {
     const db_ = el('input'); db_.type = 'text'; db_.id = 'ad-dano'; db_.placeholder = 'dano (vazio = da biblioteca)'; db_.style.width = '170px';
     const dc = el('select'); dc.id = 'ad-decisivo'; for (const v of ['x2', '19-20/x2', 'x3', '18-20/x2', 'x4']) dc.append(new Option('decisivo ' + v, v));
     const dist = el('label', 'contador'), dck = el('input'); dck.type = 'checkbox'; dck.id = 'ad-dist'; dist.append(dck, el('span', '', 'à distância'));
@@ -155,7 +170,7 @@ function desenharAtaqueDnd() {
   const atualizar = () => {
     const a = arma();
     if (a) { total.disabled = a.seqNumeros.length < 2; if (total.disabled) total.checked = false; }
-    resumo.textContent = a ? `${a.perto ? 'Corpo a corpo' : 'À distância'} · ${total.checked ? a.sequencia : sinal(a.atq)} · dano ${a.dano} · decisivo ${a.decisivo}` : mestre ? 'Usa o NPC escolhido em "atacar como" no painel.' : '';
+    resumo.textContent = a ? `${a.perto ? 'Corpo a corpo' : 'À distância'} · ${total.checked ? a.sequencia : sinal(a.atq)} · dano ${a.dano} · decisivo ${a.decisivo}` : mestre ? 'Usa o ataque e o dano da biblioteca (ou o que você escrever acima).' : '';
   };
   sel.onchange = atualizar; total.onchange = atualizar; atualizar();
   corpo.append(resumo);
@@ -169,8 +184,9 @@ function desenharAtaqueDnd() {
     const corpoReq = { alvo: ataqueDnd_.alvo, opcoes };
     if (mestre) {
       corpoReq.como = Number($('ataque-como').value);
-      if (!corpoReq.como) return aviso('Escolha no painel por qual NPC o mestre ataca.', 'erro', 3000);
-      opcoes.dano = $('ad-dano').value.trim(); opcoes.decisivo = $('ad-decisivo').value; opcoes.distancia = $('ad-dist').checked;
+      if (!corpoReq.como) return aviso('Escolha por qual NPC o mestre ataca.', 'erro', 3000);
+      if (npcF) corpoReq.arma = pedidoDaArma(a);
+      else { opcoes.dano = $('ad-dano').value.trim(); opcoes.decisivo = $('ad-decisivo').value; opcoes.distancia = $('ad-dist').checked; }
     } else corpoReq.arma = pedidoDaArma(a);
     ir.disabled = true;
     // Fúria marcada e ainda não ativa: o ataque vai pelo favorito, que entra em Fúria e recalcula a ficha antes.

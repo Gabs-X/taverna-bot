@@ -156,7 +156,9 @@ function fichaCard() {
   pintarAvatar($('ficha-avatar'), p.nome, p.avatar, corDe(p));
   $('ficha-titulo').textContent = p.nome;
   const daBiblioteca = p.npc && !!p.criaturaId;
-  $('ficha-sub').textContent = p.tipo === 'inimigo' ? '👹 Inimigo do mestre' : p.npc ? '🎭 NPC do mestre' : [f.classe, f.nivel ? 'nível ' + f.nivel : '', p.jogador].filter(Boolean).join(' · ');
+  $('ficha-sub').textContent = p.npc
+    ? [p.tipo === 'inimigo' ? '👹 Inimigo do mestre' : '🎭 NPC do mestre', p.categoria ? rotuloCategoria(p.categoria) : '', p.fichaDnd ? `📜 ${p.fichaDnd.classe} ${p.fichaDnd.nivel}` : ''].filter(Boolean).join(' · ')
+    : [f.classe, f.nivel ? 'nível ' + f.nivel : '', p.jogador].filter(Boolean).join(' · ');
   const pvBox = $('ficha-pv'); pvBox.textContent = '';
   const pv = fracPV(p);
   if (pv) { const b = el('div', 'barra-pv ' + classeBarra(pv.frac)); b.style.height = '8px'; const i = el('i'); i.style.width = Math.round(pv.frac * 100) + '%'; b.append(i); pvBox.append(b, el('small', '', pv.texto)); }
@@ -192,7 +194,7 @@ function fichaCard() {
   }
   if (!p.ficha) dl.append(el('span', 'mudo', p.npc ? (p.tipo === 'inimigo' ? 'Inimigo do mestre.' : 'NPC do mestre.') : p.meu ? 'Você ainda não criou o seu personagem.' : 'Ainda sem ficha.'));
   $('editar-ficha').hidden = !p.meu;
-  $('ver-cartas').hidden = !(p.userId && p.ficha && (estado.campanha.sistema === 'dh' ? p.prancheta : (p.meu || estado.voce.mestre)));
+  $('ver-cartas').hidden = !((p.userId && p.ficha && (estado.campanha.sistema === 'dh' ? p.prancheta : (p.meu || estado.voce.mestre))) || p.fichaDnd);
   $('ver-cartas').textContent = estado.campanha.sistema === 'dh' ? '🃏 Cartas' : '📜 Ficha completa';
   $('editar-ficha').textContent = p.ficha ? '✏️ Editar meu personagem' : '✨ Criar meu personagem';
   $('editar-criatura').hidden = !(daBiblioteca && estado.voce.mestre);

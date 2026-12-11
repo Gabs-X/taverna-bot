@@ -1067,3 +1067,19 @@
   .cartao-cenario .acoes { display: flex; gap: 4px; padding: 4px 6px 6px; }
   .cartao-cenario .mini-acao { flex: 1; background: var(--painel3); border: 1px solid var(--borda); color: var(--texto); border-radius: 6px; cursor: pointer; padding: 3px 0; font-size: 13px; }
   .cartao-cenario .mini-acao:hover { border-color: var(--acento); }
+
+  /* NPCs: papel (aliado, chefe...), ficha completa no editor e a janela da biblioteca do mestre */
+  .tag.cat { background: #2d3a22; color: #d6e8b8; border-color: #4f6b36; }
+  .mc-ficha { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed rgba(120, 80, 40, .55); background: rgba(120, 80, 40, .07); }
+  .mc-ficha p { margin: 0 0 8px; font-size: 13.5px; }
+  .mc-ficha .linha { margin-top: 6px; flex-wrap: wrap; gap: 6px; }
+  #modal-npcs .caixa { width: min(720px, 94vw); }
+  #modal-npcs .filtros { margin: 10px 0; }
+  .npcs-lista { max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+  .npcs-lista > p { margin: 0 0 6px; }
+  .npcs-lista .lib-item { border: 1px solid rgba(120, 80, 40, .25); background: rgba(255, 250, 235, .35); }
+  .npcs-lista .lib-item:hover { transform: none; border-color: rgba(120, 80, 40, .55); }
+  .npcs-lista .lib-item .nome { white-space: normal; }
+  .npcs-lista .lib-item small { white-space: normal; color: #5b4630; }
+  .npcs-lista .lib-item .btn { flex: none; padding: 5px 10px; }
+  #mc-form input:disabled { opacity: .55; cursor: not-allowed; }

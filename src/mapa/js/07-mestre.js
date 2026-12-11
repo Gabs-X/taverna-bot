@@ -4,6 +4,8 @@ function camposCriatura() {
   return [
     { k: 'nome', r: 'Nome', t: 'txt', max: 40, obr: true, largo: true, dica: dh ? 'Bandido da Estrada' : 'Goblin' },
     { k: 'tipo', r: 'Tipo', t: 'sel', op: [['npc', '🎭 NPC'], ['inimigo', '👹 Inimigo']], pad: 'npc' },
+    // As opções seguem o tipo (ligarCategoria); aqui vão todas, para o valor salvo aparecer.
+    { k: 'categoria', r: 'Papel', t: 'sel', op: [['', '— sem tipo —'], ...CATEGORIAS_NPC.npc, ...CATEGORIAS_NPC.inimigo], pad: '' },
     num('tamanho', 'Tamanho (casas)', 0.5, 6, 1, { passo: 0.5 }),
     num('pv_max', dh ? 'PV (espaços)' : 'PV', 1, 9999, null),
     num('defesa', dh ? 'Dificuldade' : 'CA', 0, 99, null),
@@ -19,6 +21,8 @@ function abrirCriatura(cr, tipo) {
   criaturaEditada = cr || null; imagemCriatura = null;
   $('mc-titulo').textContent = cr ? '✏️ ' + cr.nome : tipo === 'inimigo' ? '👹 Novo inimigo' : '🎭 Novo NPC';
   montarCampos($('mc-form'), camposCriatura(), cr || { tipo: tipo || 'npc' });
+  ligarCategoria($('mc-form'));
+  desenharFichaDoEditor();
   pintarAvatar($('mc-avatar'), cr ? cr.nome : '?', cr && cr.avatar, cr && cr.tipo === 'inimigo' ? '#d63c4f' : null);
   $('mc-tirar').hidden = !(cr && cr.avatar);
   $('mc-apagar').hidden = !cr;
@@ -64,6 +68,7 @@ $('mc-apagar').onclick = () => {
 $('nova-npc').onclick = () => abrirCriatura(null, 'npc');
 $('nova-inimigo').onclick = () => abrirCriatura(null, 'inimigo');
 for (const b of $('filtros').children) b.onclick = () => { filtroLib = b.dataset.f; for (const o of $('filtros').children) o.classList.toggle('on', o === b); painelBiblioteca(); };
+$('filtro-cat').onchange = () => painelBiblioteca();
 
 /** Menu de quantidade do 👥: põe N cópias no centro da tela (PV rolados pelos DV e iniciativa única, no D&D). */
 function escolherGrupo(botao, cr) {
@@ -95,15 +100,26 @@ function painelBiblioteca() {
   $('painel-biblioteca').hidden = !estado.voce.mestre;
   if (!estado.voce.mestre) return;
   const caixa = $('biblioteca'); caixa.textContent = '';
-  const lista = estado.biblioteca.filter((c) => filtroLib === 'todos' || c.tipo === filtroLib);
-  if (!lista.length) caixa.append(el('span', 'mudo', estado.biblioteca.length ? 'Nada neste filtro.' : 'Vazia. Crie NPCs e inimigos para usar nas sessões.'));
+  // Filtro por papel: só os que existem na biblioteca, dentro do filtro NPC/Inimigo.
+  const fc = $('filtro-cat'), naAba = estado.biblioteca.filter((c) => filtroLib === 'todos' || c.tipo === filtroLib);
+  const cats = [...new Set(naAba.map((c) => c.categoria).filter(Boolean))];
+  if (fc.value && !cats.includes(fc.value)) fc.value = '';
+  const atualCat = fc.value; fc.textContent = '';
+  fc.append(new Option('Todos os papéis', ''));
+  for (const k of cats) fc.append(new Option(rotuloCategoria(k), k));
+  fc.value = atualCat; fc.hidden = !cats.length;
+  $('abrir-npcs').textContent = estado.campanha.sistema === 'dnd' ? '📚 Minha biblioteca e prontos' : '📚 Minha biblioteca';
+  const lista = naAba.filter((c) => !fc.value || c.categoria === fc.value);
+  if (!lista.length) caixa.append(el('span', 'mudo', estado.biblioteca.length ? 'Nada neste filtro.' : 'Vazia. Crie NPCs e inimigos, ou traga prontos em 📚.'));
   for (const cr of lista) {
     const d = el('div', 'lib-item'); d.draggable = true; d.title = 'Arraste para o mapa';
     d.addEventListener('dragstart', (e) => { e.dataTransfer.setData('application/x-criatura', String(cr.id)); e.dataTransfer.effectAllowed = 'copy'; });
     const av = el('div', 'avatar'); pintarAvatar(av, cr.nome, cr.avatar, cr.tipo === 'inimigo' ? '#d63c4f' : null);
     const info = el('div', 'info');
     const nome = el('div', 'nome', cr.nome); nome.append(el('span', 'tag' + (cr.tipo === 'inimigo' ? ' inimigo' : ''), cr.tipo === 'inimigo' ? 'inimigo' : 'NPC'));
-    const detalhes = [cr.pv_max ? cr.pv_max + ' PV' : '', cr.defesa !== null ? nomeDefesa() + ' ' + cr.defesa : '', cr.ataque !== null ? 'atq ' + sinal(cr.ataque) : '', cr.noMapa ? cr.noMapa + ' no mapa' : ''].filter(Boolean).join(' · ');
+    if (cr.categoria) { const t = el('span', 'tag cat', rotuloCategoria(cr.categoria).split(' ')[0]); t.title = rotuloCategoria(cr.categoria); nome.append(t); }
+    const ficha = cr.fichaDnd ? `📜 ${cr.fichaDnd.classe} ${cr.fichaDnd.nivel}` : '';
+    const detalhes = [ficha, cr.pv_max ? cr.pv_max + ' PV' : '', cr.defesa !== null ? nomeDefesa() + ' ' + cr.defesa : '', cr.ataque !== null ? 'atq ' + sinal(cr.ataque) : '', cr.noMapa ? cr.noMapa + ' no mapa' : ''].filter(Boolean).join(' · ');
     info.append(nome, el('small', '', detalhes || 'sem números'));
     const por = el('button', 'mini', '📍'); por.title = 'Pôr no centro da tela'; por.onclick = (e) => { e.stopPropagation(); const c = centroDaTela(); colocarCriatura(cr.id, c.x, c.y); };
     const edt = el('button', 'mini', '✏️'); edt.title = 'Editar'; edt.onclick = (e) => { e.stopPropagation(); abrirCriatura(cr); };

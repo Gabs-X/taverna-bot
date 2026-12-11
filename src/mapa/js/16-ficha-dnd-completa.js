@@ -20,9 +20,15 @@ function fichaCalculadaDnd(p) {
   return { g, calc };
 }
 
+/**
+ * A peça como a ficha completa a enxerga. NPC ou inimigo com ficha completa (só o mestre recebe): a ficha é a
+ * dele (dono "cr:<id>"), com a vida desta cópia; o resto da página continua vendo os números simples em p.ficha.
+ */
+const pecaComFichaDnd = (p) => (p && p.fichaDnd ? { ...p, ficha: p.fichaDnd, userId: p.donoFicha, npcComFicha: true } : p);
+
 async function abrirFichaDnd(pecaId) {
-  const p = estado.pecas.find((q) => q.id === pecaId);
-  if (!p || !p.ficha) return aviso('Esse personagem ainda não tem ficha.', '', 2500);
+  const p = pecaComFichaDnd(estado.pecas.find((q) => q.id === pecaId));
+  if (!p || !p.ficha || (!p.userId && !p.npcComFicha)) return aviso('Esse personagem ainda não tem ficha.', '', 2500);
   try { await carregarRegrasDnd(); } catch { return; }
   fichaDndDe = p.id;
   desenharFichaDnd();
@@ -32,11 +38,13 @@ async function abrirFichaDnd(pecaId) {
 function atualizarFichaDnd() { if (!$('modal-ficha-dnd').hidden && fichaDndDe && !$('modal-ficha-dnd').contains(document.activeElement)) desenharFichaDnd(); }
 
 function desenharFichaDnd() {
-  const p = estado.pecas.find((q) => q.id === fichaDndDe); if (!p || !p.ficha) return;
+  const p = pecaComFichaDnd(estado.pecas.find((q) => q.id === fichaDndDe)); if (!p || !p.ficha) return;
   const f = p.ficha, { g, calc } = fichaCalculadaDnd(p), corpo = $('fd-corpo'), dono = p.userId;
   const meu = p.meu || estado.voce.mestre;
   const salvar = (campos) => post('ficha/detalhes', { user: dono, campos }).then(() => aviso('💾 Ficha atualizada.', 'ok', 1500)).catch((e) => aviso(e.message, 'erro'));
-  const rolar = (txt) => enviar(txt).catch(() => {});
+  // NPC: as rolagens saem no chat em nome desta peça, e o PV é o desta cópia (não o da ficha).
+  const rolar = (txt) => enviar(txt, p.npcComFicha ? p.id : undefined).catch(() => {});
+  const mudarPVFicha = (delta) => (p.npcComFicha ? post('peca/pv', { peca: p.id, delta }) : post('ficha/recurso', { user: dono, campo: 'pv_atual', delta })).catch(() => {});
   const md = (a) => modDnd(calc.atr[a] || 10);
   corpo.textContent = '';
   $('fd-titulo').textContent = '📜 ' + f.nome;
@@ -55,7 +63,7 @@ function desenharFichaDnd() {
   const pv = el('div', 'fd-pv');
   const caixaPV = (rot, valor, menos, mais) => { const c = el('div', 'contador'); const m = el('button', '', '−'), s = el('button', '', '+'); m.type = s.type = 'button'; m.onclick = menos; s.onclick = mais; m.disabled = s.disabled = !meu; c.append(el('span', '', rot), m, el('b', '', String(valor)), s); return c; };
   pv.append(
-    caixaPV(`PV (máx. ${f.pv_max})`, f.pv_atual, () => post('ficha/recurso', { user: dono, campo: 'pv_atual', delta: -1 }).catch(() => {}), () => post('ficha/recurso', { user: dono, campo: 'pv_atual', delta: 1 }).catch(() => {})),
+    caixaPV(`PV (máx. ${f.pv_max})`, f.pv_atual, () => mudarPVFicha(-1), () => mudarPVFicha(1)),
     caixaPV('Dano não letal', g.naoLetal, () => salvar({ naoLetal: Math.max(0, g.naoLetal - 1) }), () => salvar({ naoLetal: g.naoLetal + 1 })),
     caixaPV('PV temporários', g.pvTemp, () => salvar({ pvTemp: Math.max(0, g.pvTemp - 1) }), () => salvar({ pvTemp: g.pvTemp + 1 })),
   );

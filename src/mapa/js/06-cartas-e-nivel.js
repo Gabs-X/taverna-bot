@@ -277,7 +277,7 @@ async function confirmarSubida() {
 }
 $('subir-nivel').onclick = () => (ehDH() ? abrirSubirNivel() : abrirFichaGuiadaDnd(true));
 
-$('ver-cartas').onclick = () => { const p = estado.pecas.find((q) => q.id === selecionada); if (p && p.userId) (ehDH() ? abrirPrancheta(p.userId) : abrirFichaDnd(p.id)); };
+$('ver-cartas').onclick = () => { const p = estado.pecas.find((q) => q.id === selecionada); if (p && (p.userId || p.fichaDnd)) (ehDH() ? abrirPrancheta(p.userId) : abrirFichaDnd(p.id)); };
 $('minhas-cartas').onclick = () => (ehDH() ? abrirPrancheta(estado.voce.id) : abrirGrimorio(estado.voce.id));
 // Esc fecha a carta em destaque antes das janelas.
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('carta-zoom')) { e.preventDefault(); e.stopImmediatePropagation(); $('carta-zoom').remove(); } }, true);

@@ -296,21 +296,28 @@ function pendenciasDnd(g) {
 
 /** D&D abre a ficha guiada; quem já tinha ficha feita à mão continua no formulário (para não perder nada). */
 let subindoDnd = false; // abrindo pelo ⬆️ Subir de nível: sem importar PDF por cima
-async function abrirFichaGuiadaDnd(subir) {
-  const p = minhaPeca(); if (!p) return;
-  if (p.ficha && !p.ficha.guia && !subir) return abrirFichaLivre();
+/** NPC ou inimigo da biblioteca cuja ficha completa o mestre está fazendo (null: a ficha do próprio jogador). */
+let npcFichaDnd = null;
+async function abrirFichaGuiadaDnd(subir, cr) {
+  npcFichaDnd = cr || null;
+  const p = cr ? { nome: cr.nome, ficha: cr.fichaDnd, avatar: cr.avatar } : minhaPeca(); if (!p) return;
+  if (!cr && p.ficha && !p.ficha.guia && !subir) return abrirFichaLivre();
   try { await carregarRegrasDnd(); } catch { return; }
   guiaDnd = novoGuiaDnd(p);
+  if (cr && !guiaDnd.nome) guiaDnd.nome = cr.nome;
   if (subir) guiaDnd.nivel = Math.min(20, Number(p.ficha.nivel) + 1);
   subindoDnd = !!subir;
   if (p.ficha && CONJURADORES_DND.includes(guiaDnd.classe)) {
-    try { guiaDnd.conhecidas = (await pegar('magias/de/' + estado.voce.id)).linhas.filter((l) => l.tipo === 'conhecida').map((l) => l.magia); } catch { guiaDnd.conhecidas = []; }
+    try { guiaDnd.conhecidas = (await pegar('magias/de/' + (cr ? 'cr:' + cr.id : estado.voce.id))).linhas.filter((l) => l.tipo === 'conhecida').map((l) => l.magia); } catch { guiaDnd.conhecidas = []; }
   }
   if (!guiaDnd.conhecidas) guiaDnd.conhecidas = [];
   const pend = pendenciasDnd(guiaDnd), primeiro = pend.findIndex(([, ok]) => !ok), total = passosDnd(guiaDnd).length;
   passoDnd = subir ? total - 1 : p.ficha ? 0 : Math.max(0, Math.min(total - 1, primeiro < 0 ? 0 : primeiro));
-  $('mf-titulo').textContent = subir ? `⬆️ ${p.nome} sobe para o nível ${guiaDnd.nivel}` : p.ficha ? '✏️ ' + p.nome : '✨ Crie o seu personagem';
-  $('mf-sub').textContent = 'D&D 3.5 · ' + estado.campanha.nome + ' · a ficha se preenche sozinha conforme você escolhe';
+  if (cr) $('mf-titulo').textContent = (p.ficha ? '📜 Ficha de ' : '📜 Nova ficha: ') + cr.nome;
+  else $('mf-titulo').textContent = subir ? `⬆️ ${p.nome} sobe para o nível ${guiaDnd.nivel}` : p.ficha ? '✏️ ' + p.nome : '✨ Crie o seu personagem';
+  $('mf-sub').textContent = cr
+    ? `D&D 3.5 · ${cr.tipo === 'inimigo' ? 'inimigo' : 'NPC'} do mestre · igual à ficha de um jogador; PV, CA, ataque e iniciativa da biblioteca passam a vir dela`
+    : 'D&D 3.5 · ' + estado.campanha.nome + ' · a ficha se preenche sozinha conforme você escolhe';
   $('modal-ficha').querySelector('.caixa').classList.add('guia');
   $('mf-livre').hidden = true; $('mf-guia').hidden = false;
   desenharGuiaDnd();
@@ -328,6 +335,7 @@ function desenharGuiaDnd() {
   const arq = el('input'); arq.type = 'file'; arq.accept = 'application/pdf,.pdf'; arq.hidden = true; arq.onchange = () => { importarFichaPdf(arq.files[0]).catch((e) => aviso(String(e.message || e), 'erro')); arq.value = ''; };
   imp.append(arq);
   if (subindoDnd) imp.hidden = true;
+  if (npcFichaDnd) livre.hidden = true; // o formulário à mão é só da ficha do jogador
   topo.append(imp, livre); caixa.append(topo);
   relatorioImportacao(caixa);
   const lista = passosDnd(g); passoDnd = Math.min(passoDnd, lista.length - 1);
@@ -619,7 +627,8 @@ function passoNomeDnd(p, calc) {
   const cv = el('label', 'campo'); cv.append(document.createTextNode('Nível'));
   const nv = el('input'); nv.type = 'number'; nv.min = 1; nv.max = 20; nv.value = String(g.nivel); nv.onchange = () => { g.nivel = Math.max(1, Math.min(20, Number(nv.value) || 1)); desenharGuiaDnd(); };
   cv.append(nv); linha.append(cn, cv); p.append(linha);
-  if (calc.aumentos) {
+  // "Já tenho os valores": os atributos já vêm com os aumentos de nível (o cálculo não soma de novo).
+  if (calc.aumentos && g.metodo !== 'valores') {
     const feitos = Object.values(g.aumentos).reduce((t, v) => t + (Number(v) || 0), 0);
     p.append(el('div', 'rotulo-sec', `Aumentos de atributo (nos níveis 4, 8, 12, 16 e 20): ${feitos} de ${calc.aumentos}`));
     const av = el('div', 'avancos');
@@ -678,6 +687,8 @@ function passoNomeDnd(p, calc) {
   const notas = el('label', 'campo largo'); notas.append(document.createTextNode('Outras habilidades, aparência e história'));
   const ta = el('textarea'); ta.maxLength = 2000; ta.rows = 3; ta.value = g.notas || ''; ta.onchange = () => { g.notas = ta.value; };
   notas.append(ta); p.append(notas);
+  // NPC: a imagem é a da biblioteca (trocada no ✏️ da biblioteca), não o retrato do jogador.
+  if (npcFichaDnd) { p.append(el('p', 'ajuda', '🖼️ A imagem deste NPC é a da biblioteca: troque no ✏️ Editar.')); return; }
   const foto = el('div', 'foto-edit'), avt = el('div', 'avatar'), mp = minhaPeca();
   pintarAvatar(avt, g.nome || 'Personagem', mp && mp.avatar, mp && corDe(mp));
   const botoes = el('div'); const lb = el('label', 'btn sec', '🖼️ Escolher retrato'); lb.htmlFor = 'mf-arquivo';
@@ -685,26 +696,50 @@ function passoNomeDnd(p, calc) {
   foto.append(avt, botoes); p.append(foto);
 }
 
-async function salvarFichaDnd() {
-  const g = guiaDnd, calc = calcularDnd(g), pend = pendenciasDnd(g), faltando = pend.filter(([, ok]) => !ok).map(([n]) => n);
-  if (!g.classe || !String(g.nome).trim()) { aviso('Falta ' + (!g.classe ? 'escolher a classe' : 'o nome do personagem') + '.', 'erro'); passoDnd = !g.classe ? 1 : passosDnd(g).length - 1; return desenharGuiaDnd(); }
-  if (calc.pericias !== null && custoPericias(g) > calc.pericias) { aviso('Você gastou mais pontos de perícia do que tem.', 'erro'); passoDnd = 4; return desenharGuiaDnd(); }
-  if (g.talentos.length > calc.talentos) { aviso(`Você escolheu ${g.talentos.length} talentos, mas tem ${calc.talentos}.`, 'erro'); passoDnd = 5; return desenharGuiaDnd(); }
-  if (!atributosOk(g)) { aviso('Os atributos ainda não estão completos.', 'erro'); passoDnd = 2; return desenharGuiaDnd(); }
-  const antes = minhaPeca() && minhaPeca().ficha;
-  await post('ficha', {
+/** O que vai para o servidor ao salvar uma ficha guiada (do jogador ou de um NPC do mestre). */
+function corpoFichaDnd(g, calc) {
+  return {
     nome: g.nome.trim(), classe: CLASSES_DND[g.classe].nome, raca: g.raca ? RACAS_DND[g.raca].nome : '', nivel: calc.nivel,
     ...Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, Math.max(1, Math.min(50, calc.atr[a]))])),
     pv_max: Math.max(1, Math.min(999, calc.pv_max)), ca: Math.max(1, Math.min(80, calc.ca)), bba: calc.bba, fort: calc.fort, ref: calc.ref, von: calc.von, ini_extra: calc.ini_extra,
     pericias: Object.entries(g.pericias).filter(([, n]) => Number(n) > 0).map(([id, n]) => `${id}:${n}`).join(','),
     detalhes: detalhesParaSalvar(g, calc),
     guia: JSON.stringify({ raca: g.raca, classe: g.classe, metodo: g.metodo, orcamento: g.orcamento, base: g.base, rolados: g.rolados, aumentos: g.aumentos, armadura: g.armadura, escudo: g.escudo, extras: g.extras, dominios: g.classe === 'clerigo' ? g.dominios : undefined }),
-  });
-  if (['bardo', 'feiticeiro', 'mago'].includes(g.classe) && regrasDnd && regrasDnd.temMagias) {
-    const nivelDe = (id) => ((regrasDnd.magiaPorId.get(id) || {}).classes || {})[g.classe];
-    const ids = g.conhecidas.filter((id) => nivelDe(id) !== undefined && nivelDe(id) <= (tabelaMagiasDnd(g.classe, calc.nivel, 30) || {}).max && !(g.classe === 'mago' && nivelDe(id) === 0));
-    await post('magias/conhecidas', { ids }).catch(() => {});
+  };
+}
+/** Ataque e dano que a biblioteca mostra (e usa sem a ficha): os da primeira arma da ficha. */
+function resumoAtaqueDnd(calc) {
+  const a = calc.ataques.find((x) => x.id !== 'desarmado') || calc.ataques[0];
+  return a ? { ataque: a.atq, dano: a.dadoDano === '—' ? '' : a.dadoDano + (a.danoMod ? sinal(a.danoMod) : '') } : {};
+}
+/** Salva a ficha completa de um NPC ou inimigo da biblioteca (e as magias conhecidas, se for o caso). */
+async function salvarFichaDeNpc(crId, g, calc) {
+  await post('criatura/ficha', { id: crId, ficha: corpoFichaDnd(g, calc), resumo: resumoAtaqueDnd(calc) });
+  await salvarConhecidasDnd(g, calc, 'cr:' + crId);
+}
+async function salvarConhecidasDnd(g, calc, user) {
+  if (!['bardo', 'feiticeiro', 'mago'].includes(g.classe) || !regrasDnd || !regrasDnd.temMagias) return;
+  const nivelDe = (id) => ((regrasDnd.magiaPorId.get(id) || {}).classes || {})[g.classe];
+  const ids = g.conhecidas.filter((id) => nivelDe(id) !== undefined && nivelDe(id) <= (tabelaMagiasDnd(g.classe, calc.nivel, 30) || {}).max && !(g.classe === 'mago' && nivelDe(id) === 0));
+  await post('magias/conhecidas', user ? { ids, user } : { ids }).catch(() => {});
+}
+
+async function salvarFichaDnd() {
+  const g = guiaDnd, calc = calcularDnd(g), pend = pendenciasDnd(g), faltando = pend.filter(([, ok]) => !ok).map(([n]) => n);
+  if (!g.classe || !String(g.nome).trim()) { aviso('Falta ' + (!g.classe ? 'escolher a classe' : 'o nome do personagem') + '.', 'erro'); passoDnd = !g.classe ? 1 : passosDnd(g).length - 1; return desenharGuiaDnd(); }
+  // O mestre tem liberdade com os NPCs: perícias e talentos a mais só ficam avisados.
+  if (!npcFichaDnd && calc.pericias !== null && custoPericias(g) > calc.pericias) { aviso('Você gastou mais pontos de perícia do que tem.', 'erro'); passoDnd = 4; return desenharGuiaDnd(); }
+  if (!npcFichaDnd && g.talentos.length > calc.talentos) { aviso(`Você escolheu ${g.talentos.length} talentos, mas tem ${calc.talentos}.`, 'erro'); passoDnd = 5; return desenharGuiaDnd(); }
+  if (!atributosOk(g)) { aviso('Os atributos ainda não estão completos.', 'erro'); passoDnd = 2; return desenharGuiaDnd(); }
+  if (npcFichaDnd) {
+    const cr = npcFichaDnd;
+    try { await salvarFichaDeNpc(cr.id, g, calc); } catch { return; }
+    $('modal-ficha').hidden = true; npcFichaDnd = null;
+    return aviso(`📜 Ficha de ${cr.nome} salva: PV ${calc.pv_max}, CA ${calc.ca}, ataque base ${sinal(calc.bba)}.`, 'ok', 5000);
   }
+  const antes = minhaPeca() && minhaPeca().ficha;
+  await post('ficha', corpoFichaDnd(g, calc));
+  await salvarConhecidasDnd(g, calc);
   $('modal-ficha').hidden = true;
   const subiu = antes && Number(antes.nivel) < calc.nivel;
   aviso(faltando.length ? '💾 Salvo! Ainda falta: ' + faltando.join(', ') + '.' : subiu ? `⬆️ Nível ${calc.nivel}! PV ${calc.pv_max}, ataque base ${sinal(calc.bba)}.` : '💾 Personagem pronto!', faltando.length ? '' : 'ok', 6000);
