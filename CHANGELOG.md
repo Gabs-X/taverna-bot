@@ -1,5 +1,17 @@
 # Novidades do Taverneiro
 
+## v1.21.0 (11/12/2026)
+
+- 🤲 Dois jeitos de rolar: ⚡ Automática (clicou, rolou) ou 🤲 Na mão, em que você pega os dados com o formato de cada face, chacoalha com o mouse ou o dedo ouvindo os dados baterem e solta para jogar. A mesa toda vê os seus dados tremendo ao vivo até caírem.
+- 📏 Linha do movimento: ao arrastar a peça, uma linha conta as casas pela regra do 3.5 (diagonais 1-2-1) e fica vermelha quando passa do seu deslocamento.
+- 🔔 Sua vez!: sino, borda da tela brilhando e uma barra com Atacar, Magia, Perícias e Passar a vez. Quem está sem o mapa aberto é chamado no canal da mesa.
+- 🎯 O mestre pede um teste (Observar, Reflexos, Força...) com a CD escondida: cada um rola com o bônus da própria ficha, com um clique ou chacoalhando o d20.
+- ⭐ Ataques favoritos: salve a combinação de sempre (arma, Ataque Poderoso, Fúria...) num botão só.
+- 📱 Tela do celular: o mapa vira abas embaixo (Mapa, Ficha, Dados, Chat), uma de cada vez em tela cheia.
+- 🛡️ Regra da mesa no D&D: nenhuma penalidade de arma ou armadura. Qualquer arma sem o −4, e a armadura não limita a Destreza, não tira das perícias, não reduz o deslocamento nem pesa na carga. Já tem ficha salva? Abra e clique em Salvar uma vez para atualizar a CA.
+- 👹 Para o mestre: monstros em grupo com PV rolados, geradores (nome de NPC, taverna, tesouro, encontro), biblioteca de cenários com 8 mapas prontos, NPCs e inimigos com tipo e ficha completa igual à dos jogadores, e 11 NPCs prontos com ficha.
+- ⚡ O mapa abre bem mais rápido: a página ficou 3,5 vezes menor.
+
 ## v1.20.0 (11/12/2026)
 
 - 🧭 Tour guiado no mapa: na primeira vez que você abre, um holofote mostra cada parte da tela (um roteiro para o mestre, outro para os jogadores). Dá para pular e refazer quando quiser pelo botão ❔.
