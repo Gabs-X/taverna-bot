@@ -1,5 +1,16 @@
 # Novidades do Taverneiro
 
+## v1.20.0 (11/12/2026)
+
+- 🧭 Tour guiado no mapa: na primeira vez que você abre, um holofote mostra cada parte da tela (um roteiro para o mestre, outro para os jogadores). Dá para pular e refazer quando quiser pelo botão ❔.
+- 📖 Guia completo da mesa: botão "❔ Como usar" junto do link do mapa no Discord, com ficha, combate, magias, ferramentas do mestre, atalhos e problemas comuns.
+- 📄 Ficha de D&D 3.5 a partir do PDF: importe a planilha oficial preenchida e a ficha se monta sozinha (raça, classe, atributos, armas, talentos, perícias, itens). A plataforma ainda mostra onde o papel e a conta não batem.
+- 📝 Anotações no mapa: um caderno só seu e um caderno do grupo, que todos leem e escrevem. Salvam sozinhos enquanto você digita.
+- ⚔️ Condições do D&D 3.5 (Abalado, Caído, Enredado...) no painel de qualquer peça, monstros também, com ícones em cima da peça.
+- 🧮 Mais cálculo automático na ficha: valores de atributo já prontos, ajustes de resistência, iniciativa, perícias e talentos extras (regra da casa, itens mágicos) e ajuste de ataque e dano em cada arma. Todo personagem agora tem ataque desarmado.
+- 📚 Bestiário revisado: nomes e números dos monstros do Livro dos Monstros corrigidos, com os números do SRD quando o monstro aparece nos dois.
+- 🎨 Mapa repaginado: gavetas, botões e janelas com novo acabamento, cartão do herói em "Meu personagem" (vida, CA, ataque e resistências) e anotações em papel pautado.
+
 ## v1.19.0 (28/11/2026)
 
 - 🐉 A mesa de D&D 3.5 no mapa ficou completa, igual à do Daggerheart!
