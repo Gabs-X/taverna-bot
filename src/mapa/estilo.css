@@ -891,3 +891,27 @@
   .meu-acoes .btn { justify-content: center; }
   .card { width: 158px; }
   .card .nome { font-size: 11.5px; letter-spacing: .01em; }
+
+  /* --- Tour guiado --- */
+  #tour { position: fixed; inset: 0; z-index: 80; }
+  .tour-holofote { position: fixed; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(8, 4, 2, .72), 0 0 0 2px #f0c35a, 0 0 26px 6px rgba(240, 195, 90, .55); transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; animation: holofote 2s ease-in-out infinite; }
+  @keyframes holofote { 50% { box-shadow: 0 0 0 9999px rgba(8, 4, 2, .72), 0 0 0 2px #f0c35a, 0 0 34px 10px rgba(240, 195, 90, .38); } }
+  #tour.sem-alvo .tour-holofote { box-shadow: 0 0 0 9999px rgba(8, 4, 2, .78); animation: none; }
+  .tour-balao { position: fixed; width: min(380px, calc(100vw - 24px)); background: var(--papel); color: var(--tinta); border: 1px solid #a07a44; border-radius: 12px; padding: 14px 18px 14px;
+    box-shadow: inset 0 0 0 1px rgba(255, 250, 235, .55), inset 0 0 0 6px transparent, inset 0 0 0 7px rgba(150, 105, 45, .28), 0 20px 50px rgba(0, 0, 0, .65); transition: left .35s ease, top .35s ease; animation: entra .25s ease-out;
+    --texto: var(--tinta); --mudo: var(--tinta-mudo); }
+  .tour-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .tour-conta { font-family: var(--fonte-titulo); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #8e5a1c; font-weight: 700; }
+  .tour-pular { background: none; border: 0; color: var(--tinta-mudo); cursor: pointer; font-size: 12.5px; text-decoration: underline; padding: 2px 0; }
+  .tour-pular:hover { color: #a3291f; }
+  .tour-balao h3 { margin: 2px 0 6px; font-family: var(--fonte-titulo); font-size: 18px; color: #4a2a0c; }
+  .tour-balao p { margin: 0 0 12px; font-family: var(--fonte-texto); font-size: 15px; line-height: 1.5; }
+  .tour-balao p a { color: #8e5a1c; font-weight: 700; }
+  .tour-balao kbd { font: 600 12px var(--fonte); background: #fff; border: 1px solid #bfa070; border-bottom-width: 3px; border-radius: 5px; padding: 0 6px; white-space: nowrap; }
+  .tour-balao code { font: 13px Consolas, monospace; background: rgba(130, 88, 34, .14); border-radius: 4px; padding: 0 5px; }
+  .tour-pontos { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tour-pontos i { width: 8px; height: 8px; border-radius: 50%; background: rgba(130, 88, 34, .25); transition: background .2s, transform .2s; }
+  .tour-pontos i.feito { background: #c4a46f; }
+  .tour-pontos i.on { background: #d9a441; transform: scale(1.35); box-shadow: 0 0 0 2px rgba(217, 164, 65, .3); }
+  .tour-botoes { display: flex; justify-content: space-between; gap: 8px; }
+  .tour-balao button.btn.sec { background: linear-gradient(180deg, #f6e9cb, #ddc596); color: var(--tinta); border-color: #b08c55; text-shadow: none; box-shadow: inset 0 1px rgba(255, 255, 255, .6), 0 2px 0 #a8875a; }

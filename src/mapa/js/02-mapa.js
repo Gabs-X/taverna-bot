@@ -43,6 +43,8 @@ async function carregarAgora() {
   if (chat.length) desenharChat(); // a foto de um NPC pode ter mudado
   // Jogador sem personagem nesta mesa: a ficha abre sozinha na primeira vez.
   if (primeira && estado.voce.jogador && !estado.voce.temFicha) abrirFicha();
+  // Primeira visita: o tour guiado abre sozinho (depois da ficha, se ela abriu).
+  if (primeira) talvezTour();
 }
 
 function dimensionar() {
