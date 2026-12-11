@@ -59,8 +59,10 @@ type Mapa = {
 type Peca = {
   id: number; campanha_id: number; user_id: string | null; nome: string; x: number; y: number; imagem: string | null; versao_img: number; tamanho: number;
   criatura_id: number | null; tipo: string | null; pv: number | null; condicoes: string; iniciativa: number | null; agiu: number;
-  escondida: number; cena_id: number | null; status: string;
+  escondida: number; cena_id: number | null; status: string; pv_max: number | null;
 };
+/** PV máximo de uma cópia: o rolado para ela (monstros em grupo) ou o da biblioteca. */
+const maxDe = (p: { pv_max?: number | null }, cr: { pv_max: number | null }) => p.pv_max ?? cr.pv_max;
 type Cena = {
   id: number; campanha_id: number; nome: string; imagem: string | null; largura: number; altura: number; grade: number;
   nevoa_ligada: number; nevoa: string | null; ambiente: string | null; notas: string;
@@ -321,8 +323,8 @@ const urlCriatura = (c: Campanha, cr: CriaturaSalva) => (cr.imagem ? `/api/m/${c
 function fichaDaCriatura(cr: CriaturaSalva, p: Peca) {
   return {
     tipo: cr.tipo,
-    pv_atual: cr.pv_max === null ? null : (p.pv ?? cr.pv_max),
-    pv_max: cr.pv_max,
+    pv_atual: maxDe(p, cr) === null ? null : (p.pv ?? maxDe(p, cr)),
+    pv_max: maxDe(p, cr),
     defesa: cr.defesa,
     ataque: cr.ataque,
     dano: cr.dano,
@@ -335,11 +337,12 @@ function fichaDaCriatura(cr: CriaturaSalva, p: Peca) {
 
 /** Vida de uma peça do mestre como os jogadores a veem (o mestre escolhe: escondida, só o estado ou o número). */
 function vidaParaJogadores(m: Mapa, cr: CriaturaSalva | undefined, p: Peca) {
-  if (!cr || cr.pv_max === null || m.vida_inimigos === 'escondida') return null;
-  const restante = p.pv ?? cr.pv_max;
+  const max = cr ? maxDe(p, cr) : null;
+  if (!cr || max === null || m.vida_inimigos === 'escondida') return null;
+  const restante = p.pv ?? max;
   return m.vida_inimigos === 'exata'
-    ? { frac: Math.max(0, Math.min(1, restante / cr.pv_max)), texto: `${restante}/${cr.pv_max} PV` }
-    : { frac: null, texto: estadoDaVida(restante, cr.pv_max) };
+    ? { frac: Math.max(0, Math.min(1, restante / max)), texto: `${restante}/${max} PV` }
+    : { frac: null, texto: estadoDaVida(restante, max) };
 }
 const lerMedo = (g: string) => (db.prepare('SELECT medo FROM dh_medo WHERE guild_id = ?').get(g) as { medo: number } | undefined)?.medo ?? 0;
 
@@ -717,12 +720,13 @@ let aoTrocarCena: ((c: Campanha, cena: Cena) => void) | undefined;
 
 /** Desconta o dano do alvo (cópia da biblioteca ou personagem de jogador) e diz como ficou, do jeito que a mesa pode ver. */
 function aplicarDano(c: Campanha, alvo: Peca, cr: CriaturaSalva | undefined, ficha: Record<string, unknown> | undefined, dano: number) {
-  if (cr && cr.pv_max !== null) {
+  const maxAlvo = cr ? maxDe(alvo, cr) : null;
+  if (cr && maxAlvo !== null) {
     const perda = perdaDeVida(c.sistema, dano, { maior: cr.limiar_maior, grave: cr.limiar_grave });
-    const depois = Math.max(0, (alvo.pv ?? cr.pv_max) - perda);
+    const depois = Math.max(0, (alvo.pv ?? maxAlvo) - perda);
     db.prepare('UPDATE mapa_pecas SET pv = ? WHERE id = ?').run(depois, alvo.id);
     const modo = mapaDe(c.id).vida_inimigos;
-    const como = modo === 'exata' ? `${depois}/${cr.pv_max} PV` : modo === 'estado' ? estadoDaVida(depois, cr.pv_max) : null;
+    const como = modo === 'exata' ? `${depois}/${maxAlvo} PV` : modo === 'estado' ? estadoDaVida(depois, maxAlvo) : null;
     const marcas = c.sistema === 'dh' ? `${perda} PV marcado${perda === 1 ? '' : 's'}` : null;
     return [marcas, como].filter(Boolean).join(' · ') || null;
   }
@@ -753,7 +757,7 @@ function criarCriatura(c: Campanha, v: Criatura) {
 }
 
 /** Põe uma cópia da biblioteca no mapa: Goblin, Goblin 2... cada uma com a sua vida. Devolve o erro em texto. */
-function colocarCriatura(c: Campanha, crId: number, bx?: unknown, by?: unknown): { peca: number; nome: string } | string {
+function colocarCriatura(c: Campanha, crId: number, bx?: unknown, by?: unknown, extra: { pv?: number; iniciativa?: number | null } = {}): { peca: number; nome: string } | string {
   const cr = criaturaPorId(c, crId);
   if (!cr) return 'Personagem da biblioteca não encontrado.';
   const m = mapaDe(c.id);
@@ -764,9 +768,10 @@ function colocarCriatura(c: Campanha, crId: number, bx?: unknown, by?: unknown):
   const y = limitar(by, 0, m.altura, padrao.y);
   const nome = nomeDaCopia(cr.nome, pecas.map((p) => p.nome));
   // Entrou no meio de um combate de D&D: já rola a iniciativa e entra na ordem.
-  const iniciativa = m.combate && c.sistema === 'dnd' ? rolar('1d20').total + (cr.iniciativa ?? 0) : null;
-  const nova = db.prepare('INSERT INTO mapa_pecas (campanha_id, user_id, nome, x, y, tamanho, criatura_id, tipo, pv, iniciativa, cena_id) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-    c.id, nome, x, y, cr.tamanho, cr.id, cr.tipo, cr.pv_max, iniciativa, m.cena_id,
+  const iniciativa = extra.iniciativa !== undefined ? extra.iniciativa : m.combate && c.sistema === 'dnd' ? rolar('1d20').total + (cr.iniciativa ?? 0) : null;
+  const pv = extra.pv ?? cr.pv_max;
+  const nova = db.prepare('INSERT INTO mapa_pecas (campanha_id, user_id, nome, x, y, tamanho, criatura_id, tipo, pv, pv_max, iniciativa, cena_id) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    c.id, nome, x, y, cr.tamanho, cr.id, cr.tipo, pv, extra.pv ?? null, iniciativa, m.cena_id,
   );
   return { peca: Number(nova.lastInsertRowid), nome };
 }
@@ -1547,11 +1552,14 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     let texto: string;
     if (c.sistema === 'dnd') {
       // D&D: d20 + Destreza + bônus extra (jogadores) ou o bônus de iniciativa da biblioteca.
+      const doGrupo = new Map<number, number>(); // criatura -> iniciativa já rolada para as cópias dela
       for (const p of pecas) {
         const ficha = p.user_id ? fichaDe(c, p.user_id) : undefined;
         const cr = p.criatura_id ? criaturaPorId(c, p.criatura_id) : undefined;
         const bonus = ficha ? modificador(Number(ficha.destreza)) + Number(ficha.ini_extra ?? 0) : (cr?.iniciativa ?? 0);
-        p.iniciativa = rolar('1d20').total + bonus;
+        const doMesmo = !p.user_id && p.criatura_id ? doGrupo.get(p.criatura_id) : undefined;
+        p.iniciativa = doMesmo ?? rolar('1d20').total + bonus;
+        if (!p.user_id && p.criatura_id && doMesmo === undefined) doGrupo.set(p.criatura_id, p.iniciativa);
         db.prepare('UPDATE mapa_pecas SET iniciativa = ?, agiu = 0 WHERE id = ?').run(p.iniciativa, p.id);
       }
       const ordem = ordenarIniciativa(pecas);
@@ -1808,15 +1816,41 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { ok: true, ...r });
   }
 
+  // Monstros em grupo: N cópias de uma vez, em bloco em volta do ponto, com os PV rolados pelos Dados de Vida
+  // (D&D, quando as notas têm "DV 2d8+2") e a mesma iniciativa para o grupo todo.
+  if (acao === 'criatura/grupo') {
+    const cr = criaturaPorId(c, Number(b.id));
+    if (!cr) return json(res, 404, { erro: 'Personagem da biblioteca não encontrado.' });
+    const qtd = Math.round(limitar(b.qtd, 1, 20, 1)), m = mapaDe(c.id), passo = m.grade * Math.max(1, cr.tamanho);
+    const dv = c.sistema === 'dnd' ? /\bDV\s+(\d+d\d+(?:\s*[+-]\s*\d+)?)/i.exec(cr.notas ?? '')?.[1]?.replace(/\s+/g, '') : undefined;
+    const iniciativa = m.combate && c.sistema === 'dnd' ? rolar('1d20').total + (cr.iniciativa ?? 0) : null;
+    const cols = Math.ceil(Math.sqrt(qtd)), x0 = limitar(b.x, 0, m.largura, m.largura / 2), y0 = limitar(b.y, 0, m.altura, m.altura / 2);
+    const postas: { nome: string; pv: number | null }[] = [];
+    for (let i = 0; i < qtd; i++) {
+      const pv = dv ? Math.max(1, rolar(dv).total) : undefined;
+      const x = Math.min(m.largura, x0 + ((i % cols) - Math.floor((cols - 1) / 2)) * passo), y = Math.min(m.altura, y0 + (Math.floor(i / cols) - Math.floor((cols - 1) / 2)) * passo);
+      const r = colocarCriatura(c, cr.id, Math.max(0, x), Math.max(0, y), { pv, iniciativa });
+      if (typeof r === 'string') { if (!postas.length) return json(res, 400, { erro: r }); break; }
+      postas.push({ nome: r.nome, pv: pv ?? cr.pv_max });
+    }
+    if (dv || iniciativa !== null) {
+      const vida = dv ? ` PV (${dv}): ${postas.map((p) => p.pv).join(', ')}.` : '';
+      gravarChat(c, userId, await autorDe(c, userId), 'msg', `👹 ${postas.length}× ${cr.nome} no mapa.${vida}${iniciativa !== null ? ` Iniciativa do grupo: ${iniciativa}.` : ''}`.slice(0, LIMITE_TEXTO), null, true);
+    }
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true, postas: postas.length, nome: cr.nome });
+  }
+
   // Vida de uma cópia da biblioteca: delta (-7 tira, +5 cura) ou valor exato.
   if (acao === 'peca/pv') {
     const p = pecaDoMestre(c, b.peca);
     const cr = p?.criatura_id ? criaturaPorId(c, p.criatura_id) : undefined;
-    if (!p || !cr || cr.pv_max === null) return json(res, 404, { erro: 'Essa peça não tem PV na biblioteca.' });
-    const atual = p.pv ?? cr.pv_max;
+    const max = p && cr ? maxDe(p, cr) : null;
+    if (!p || !cr || max === null) return json(res, 404, { erro: 'Essa peça não tem PV na biblioteca.' });
+    const atual = p.pv ?? max;
     const novo = b.valor !== undefined ? Number(b.valor) : atual + Number(b.delta);
     if (!Number.isFinite(novo)) return json(res, 400, { erro: 'Valor de PV inválido.' });
-    db.prepare('UPDATE mapa_pecas SET pv = ? WHERE id = ?').run(Math.round(Math.min(cr.pv_max, Math.max(0, novo))), p.id);
+    db.prepare('UPDATE mapa_pecas SET pv = ? WHERE id = ?').run(Math.round(Math.min(max, Math.max(0, novo))), p.id);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }

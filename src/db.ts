@@ -781,6 +781,10 @@ const MIGRACOES: (() => void)[] = [
       );
     `);
   },
+  // 37: PV máximo de cada cópia (monstros em grupo têm os PV rolados pelos Dados de Vida; vazio = o da biblioteca).
+  () => {
+    db.exec('ALTER TABLE mapa_pecas ADD COLUMN pv_max INTEGER');
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

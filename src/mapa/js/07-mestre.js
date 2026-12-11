@@ -65,6 +65,23 @@ $('nova-npc').onclick = () => abrirCriatura(null, 'npc');
 $('nova-inimigo').onclick = () => abrirCriatura(null, 'inimigo');
 for (const b of $('filtros').children) b.onclick = () => { filtroLib = b.dataset.f; for (const o of $('filtros').children) o.classList.toggle('on', o === b); painelBiblioteca(); };
 
+/** Menu de quantidade do 👥: põe N cópias no centro da tela (PV rolados pelos DV e iniciativa única, no D&D). */
+function escolherGrupo(botao, cr) {
+  document.querySelector('.menu-grupo')?.remove();
+  const menu = el('div', 'menu-grupo vidro');
+  menu.append(el('span', 'mudo', 'Quantos?'));
+  for (const n of [2, 3, 4, 5, 6, 8, 10, 12]) {
+    const b = el('button', 'mini', String(n));
+    b.onclick = (e) => {
+      e.stopPropagation(); menu.remove();
+      const c = centroDaTela();
+      post('criatura/grupo', { id: cr.id, qtd: n, x: c.x, y: c.y }).then((r) => aviso(`${r.postas}× ${r.nome} entraram no mapa.`, 'ok', 2500)).catch((er) => aviso(er.message, 'erro'));
+    };
+    menu.append(b);
+  }
+  botao.closest('.lib-item').after(menu);
+  setTimeout(() => document.addEventListener('pointerdown', function fora(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('pointerdown', fora); } }), 0);
+}
 function colocarCriatura(id, x, y) {
   post('criatura/colocar', { id, x, y }).then((r) => { aviso(`${r.nome} entrou no mapa.`, 'ok', 2000); }).catch(() => {});
 }
@@ -90,7 +107,8 @@ function painelBiblioteca() {
     info.append(nome, el('small', '', detalhes || 'sem números'));
     const por = el('button', 'mini', '📍'); por.title = 'Pôr no centro da tela'; por.onclick = (e) => { e.stopPropagation(); const c = centroDaTela(); colocarCriatura(cr.id, c.x, c.y); };
     const edt = el('button', 'mini', '✏️'); edt.title = 'Editar'; edt.onclick = (e) => { e.stopPropagation(); abrirCriatura(cr); };
-    d.append(av, info, por, edt);
+    const grp = el('button', 'mini', '👥'); grp.title = 'Pôr um grupo (vários de uma vez)'; grp.onclick = (e) => { e.stopPropagation(); escolherGrupo(grp, cr); };
+    d.append(av, info, por, grp, edt);
     caixa.append(d);
   }
 }
