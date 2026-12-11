@@ -134,7 +134,7 @@
     <div class="voce"><div class="avatar" id="eu-avatar"></div><span id="eu-nome"></span><span class="papel" id="eu-papel"></span></div>
   </div>
   <div class="abas">
-    <button id="tab-chat" class="ativa">💬 Chat<span id="novas" class="contador" hidden></span></button>
+    <button id="tab-chat" class="ativa">💬 Chat<span id="novas" class="badge-novas" hidden></span></button>
 
   </div>
 
@@ -218,6 +218,17 @@
     <section id="painel-diario" hidden>
       <h2>Diário da campanha</h2>
       <div id="diario"></div>
+    </section>
+    <section id="painel-notas">
+      <h2>Anotações</h2>
+      <div class="notas-abas" role="tablist">
+        <button id="notas-aba-minha" type="button" class="ativa" role="tab">🔒 Minhas</button>
+        <button id="notas-aba-grupo" type="button" role="tab">👥 Do grupo</button>
+      </div>
+      <p id="notas-ajuda" class="mudo"></p>
+      <textarea id="notas-texto" maxlength="20000" spellcheck="true"></textarea>
+      <div class="notas-rodape"><small id="notas-status" class="mudo"></small><small id="notas-conta" class="mudo"></small></div>
+      <div id="notas-aviso" class="notas-aviso" hidden>✏️ Alguém do grupo mudou estas anotações. <button id="notas-recarregar" type="button" class="btn sec">Ver a versão nova</button></div>
     </section>
     <section id="painel-meu" hidden>
       <h2>Meu personagem</h2>

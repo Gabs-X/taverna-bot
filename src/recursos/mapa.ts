@@ -357,7 +357,10 @@ async function montarEstado(c: Campanha, userId: string) {
   const criaturas = criaturasDe(c.id);
   const porCriatura = new Map(criaturas.map((cr) => [cr.id, cr]));
   const donos = new Map<string, Awaited<ReturnType<typeof quem>>>();
-  const ids = new Set([c.mestre_id, userId, ...pecas.map((p) => p.user_id).filter((u): u is string => !!u)]);
+  // Anotações: o caderno pessoal de quem abriu e o do grupo.
+  const notaDe = (u: string) => db.prepare('SELECT texto, autor_id, atualizado_em FROM campanha_notas WHERE campanha_id = ? AND user_id = ?').get(c.id, u) as { texto: string; autor_id: string; atualizado_em: number } | undefined;
+  const notaMinha = notaDe(userId), notaGrupo = notaDe('');
+  const ids = new Set([c.mestre_id, userId, ...(notaGrupo?.autor_id ? [notaGrupo.autor_id] : []), ...pecas.map((p) => p.user_id).filter((u): u is string => !!u)]);
   await Promise.all([...ids].map(async (u) => donos.set(u, await quem(c.guild_id, u))));
   const minha = pecas.find((p) => p.user_id === userId);
 
@@ -379,6 +382,10 @@ async function montarEstado(c: Campanha, userId: string) {
     })(),
     handouts: (db.prepare('SELECT id FROM mapa_handouts WHERE campanha_id = ? ORDER BY id DESC').all(c.id) as { id: number }[]).map((h) => handoutDe(c, h.id)),
     musica: souMestre ? musicaDaMesa(c) : null,
+    notas: {
+      minha: { texto: notaMinha?.texto ?? '', em: notaMinha?.atualizado_em ?? 0 },
+      grupo: { texto: notaGrupo?.texto ?? '', em: notaGrupo?.atualizado_em ?? 0, autor: notaGrupo?.autor_id ? (donos.get(notaGrupo.autor_id)?.nome ?? '') : '' },
+    },
     diario: (db.prepare('SELECT id, inicio, fim, mensagens, rolagens, notas FROM campanha_sessoes WHERE campanha_id = ? ORDER BY inicio DESC LIMIT 100').all(c.id) as Record<string, unknown>[]).map((s) => ({ ...s })),
     grupo: {
       ouro: (db.prepare('SELECT ouro FROM campanhas WHERE id = ?').get(c.id) as { ouro: number }).ouro,
@@ -1383,6 +1390,17 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
       return json(res, 200, { ok: true, extras: novo });
     }
     return json(res, 404, { erro: 'Ação desconhecida.' });
+  }
+
+  // Anotações: o caderno pessoal (só quem escreve vê) e o do grupo (todos na mesa leem e escrevem).
+  if (acao === 'notas/salvar') {
+    const b = await lerJson<{ tipo: string; texto: string }>(req, 90_000);
+    const grupo = b.tipo === 'grupo';
+    const texto = String(b.texto ?? '').replace(/\r\n/g, '\n').slice(0, 20000);
+    db.prepare('INSERT INTO campanha_notas (campanha_id, user_id, texto, autor_id, atualizado_em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (campanha_id, user_id) DO UPDATE SET texto = excluded.texto, autor_id = excluded.autor_id, atualizado_em = excluded.atualizado_em')
+      .run(c.id, grupo ? '' : userId, texto, userId, Date.now());
+    if (grupo) avisar(c.id, 'estado');
+    return json(res, 200, { ok: true, em: Date.now() });
   }
 
   // Daqui para baixo, só o mestre da campanha.

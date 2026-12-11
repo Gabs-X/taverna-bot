@@ -104,6 +104,7 @@ function painel() {
   painelCenas();
   painelImersao();
   painelEntreSessoes();
+  painelAnotacoes();
   painelLivro();
   painelMesaExtra();
   atualizarDock();

@@ -7,6 +7,7 @@ const DOCK = [
   { k: 'descanso', ico: '🏕️', nome: 'Descansar', acao: () => abrirDescanso(), ver: () => !!(minhaPeca() && minhaPeca().ficha) },
   { k: 'livro', ico: '📖', nome: 'Livro de regras (L)', acao: () => abrirLivro(), ver: () => !!estado.livro },
   { k: 'grupo', ico: '💰', nome: 'Grupo: ouro e inventário', secs: ['painel-grupo'] },
+  { k: 'notas', ico: '📝', nome: 'Anotações (minhas e do grupo)', secs: ['painel-notas'] },
   { k: 'personagens', ico: '👥', nome: 'Personagens', secs: ['painel-personagens'] },
   { k: 'diario', ico: '📜', nome: 'Diário da campanha', secs: ['painel-diario'] },
   { k: 'pedir', ico: '🎶', nome: 'Pedir música ao mestre', secs: ['painel-pedir'] },

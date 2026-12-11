@@ -768,6 +768,19 @@ const MIGRACOES: (() => void)[] = [
       CREATE INDEX IF NOT EXISTS peca_efeitos_campanha ON peca_efeitos (campanha_id, peca_id);
     `);
   },
+  // 36: anotações no mapa. user_id = '' é o caderno do grupo (todos leem e escrevem); senão, o caderno pessoal de quem escreveu.
+  () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS campanha_notas (
+        campanha_id   INTEGER NOT NULL,
+        user_id       TEXT NOT NULL,
+        texto         TEXT NOT NULL DEFAULT '',
+        autor_id      TEXT NOT NULL DEFAULT '',
+        atualizado_em INTEGER NOT NULL,
+        PRIMARY KEY (campanha_id, user_id)
+      );
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };
