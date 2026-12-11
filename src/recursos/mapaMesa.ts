@@ -86,6 +86,7 @@ function importarAdversario(m: Mesa, a: Adversario) {
   const dano = /^\d+(d\d+)?([+-]\d+)?$/i.test(a.dano) ? a.dano.toLowerCase() : '';
   return m.criarCriatura({
     tipo: a.tipo === 'Social' ? 'npc' : 'inimigo',
+    categoria: a.tipo === 'Social' ? '' : a.tipo === 'Solo' ? 'chefe' : a.tipo === 'Lacaio' || a.tipo === 'Horda' ? 'capanga' : a.tipo === 'Líder' ? 'elite' : 'monstro',
     nome: a.nome.slice(0, 40),
     tamanho: a.tipo === 'Solo' || a.tipo === 'Bruiser' ? 2 : 1,
     pv_max: a.pv,
@@ -118,6 +119,7 @@ function importarMonstro(m: Mesa, a: MonstroDnd) {
   if (ja) return ja.id;
   return m.criarCriatura({
     tipo: a.categoria === 'NPC' ? 'npc' : 'inimigo',
+    categoria: a.categoria === 'NPC' ? '' : /morto-vivo/i.test(a.categoria) ? 'morto-vivo' : 'monstro',
     nome: a.nome.slice(0, 40),
     tamanho: casasDoTamanho(a.tamanho),
     pv_max: Math.max(1, Math.min(9999, a.pv)),

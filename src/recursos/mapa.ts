@@ -20,6 +20,7 @@ export { faixaPedida, mapaPublico } from './mapaArquivos.ts';
 import { avisar as avisarTelas, campanhasAbertas, efeitosDesde, encerrarCampanha, estadoEmCache, invalidar, pulso as pulsoDa, registrarOuvinte, responderJson, transmitir, ultimoSeq, estaNoMapa } from './mapaTempoReal.ts';
 import { CLIMAS, EFEITOS_TELA, SONS_PRONTOS, tipoAudio, validarDesenho } from '../lib/mesa.ts';
 import { montarPagina } from '../lib/paginaMapa.ts';
+import { listaNpcsDoMestre, servirImagemNpc, tratarNpcs, type CtxNpcs } from './mapaNpcs.ts';
 import { apagarImagemDeMapa, guardarAnterior, lembrarGrade, listaDeCenarios, registrarNoHistorico, servirMiniatura, tratarCenarios, type CtxCenarios } from './mapaCenarios.ts';
 import { CARTA, CARTAS, CLASSES, DOMINIOS, ESTAGIOS, dominiosTocados, limites, lugarAoEscolher, motivoParaNaoEscolher, moverCarta, type CartaDoPersonagem } from '../lib/cartasDH.ts';
 import { foraDoPersonagem, nomeDaCopia, nomeDeWebhook, validarCriatura, validarFicha, type Criatura, type FichaDH, type FichaDnd } from '../lib/fichaMapa.ts';
@@ -96,7 +97,7 @@ function nevoaDe(m: Mapa) {
   return { cols, rows, bits: lerNevoa(m.nevoa, cols, rows) };
 }
 type CriaturaSalva = {
-  id: number; campanha_id: number; tipo: 'npc' | 'inimigo'; nome: string; imagem: string | null; versao_img: number; tamanho: number;
+  id: number; campanha_id: number; tipo: 'npc' | 'inimigo'; categoria: string; nome: string; imagem: string | null; versao_img: number; tamanho: number;
   pv_max: number | null; defesa: number | null; ataque: number | null; dano: string; limiar_maior: number | null; limiar_grave: number | null; notas: string;
   iniciativa: number | null;
 };
@@ -373,6 +374,17 @@ async function montarEstado(c: Campanha, userId: string) {
   await Promise.all([...ids].map(async (u) => donos.set(u, await quem(c.guild_id, u))));
   const minha = pecas.find((p) => p.user_id === userId);
 
+  // Fichas completas das criaturas (D&D): só o mestre recebe.
+  const fichasCriaturas = new Map<number, Record<string, unknown>>();
+  if (souMestre && c.sistema === 'dnd') {
+    const daqui = new Set(criaturas.map((cr) => cr.id));
+    for (const f of db.prepare("SELECT * FROM fichas WHERE guild_id = ? AND user_id LIKE 'cr:%'").all(c.guild_id) as Record<string, unknown>[]) {
+      const id = Number(String(f.user_id).slice(3));
+      if (!daqui.has(id)) continue;
+      const { guild_id: _g, user_id: _u, ...resto } = f;
+      fichasCriaturas.set(id, resto);
+    }
+  }
   return {
     campanha: { nome: c.nome, sistema: c.sistema, mestre: donos.get(c.mestre_id)?.nome ?? 'Mestre', mestreId: c.mestre_id, mestreAvatar: donos.get(c.mestre_id)?.avatar ?? null, discord: linkDiscord(c) },
     teste: testeVisivel(c, userId, souMestre),
@@ -426,6 +438,9 @@ async function montarEstado(c: Campanha, userId: string) {
         dadosFicha = meu || souMestre ? resto : { nome: resto.nome, classe: resto.classe, nivel: resto.nivel, pv: resto.pv, pv_atual: resto.pv_atual, pv_max: resto.pv_max };
         if ((meu || souMestre) && c.sistema === 'dh' && p.user_id) prancheta = pranchetaDe(c, p.user_id);
       } else if (cr && souMestre) dadosFicha = fichaDaCriatura(cr, p);
+      // NPC ou inimigo com ficha completa (D&D): o mestre recebe a ficha toda, com a vida desta cópia.
+      const completa = cr && souMestre ? fichasCriaturas.get(cr.id) : undefined;
+      const fichaDnd = completa ? { ...completa, pv_atual: p.pv ?? maxDe(p, cr!) ?? completa.pv_max, pv_max: maxDe(p, cr!) ?? completa.pv_max } : null;
       const foto = p.user_id ? fotoDe(c, p.user_id) : undefined;
       let avatar: string | null;
       if (p.user_id) avatar = foto ? urlFoto(c, p.user_id, foto) : (donos.get(p.user_id)?.avatar ?? null);
@@ -449,6 +464,9 @@ async function montarEstado(c: Campanha, userId: string) {
         // GIF animado: a página redesenha o mapa sem parar enquanto houver um na tela.
         gif: /\.gif$/i.test((p.user_id ? foto?.imagem : p.imagem ?? cr?.imagem) ?? ''),
         ficha: dadosFicha,
+        fichaDnd,
+        donoFicha: fichaDnd ? donoFichaCriatura(cr!.id) : null,
+        categoria: cr?.categoria ?? '',
         vida: !p.user_id && !souMestre ? vidaParaJogadores(m, cr, p) : null,
         condicoes: p.condicoes ? p.condicoes.split(',') : [],
         status: p.status || '',
@@ -471,6 +489,7 @@ async function montarEstado(c: Campanha, userId: string) {
       ? criaturas.map((cr) => ({
           id: cr.id, tipo: cr.tipo, nome: cr.nome, tamanho: cr.tamanho, pv_max: cr.pv_max, defesa: cr.defesa, ataque: cr.ataque, dano: cr.dano,
           limiar_maior: cr.limiar_maior, limiar_grave: cr.limiar_grave, notas: cr.notas, iniciativa: cr.iniciativa, avatar: urlCriatura(c, cr),
+          categoria: cr.categoria, fichaDnd: fichasCriaturas.get(cr.id) ?? null, donoFicha: fichasCriaturas.has(cr.id) ? donoFichaCriatura(cr.id) : null,
           noMapa: pecas.filter((p) => p.criatura_id === cr.id).length,
         }))
       : [],
@@ -715,6 +734,16 @@ function abrirCena(c: Campanha, m: Mapa, cena: Cena) {
   db.prepare('UPDATE mapa_pecas SET x = MIN(x, ?), y = MIN(y, ?) WHERE campanha_id = ? AND user_id IS NOT NULL').run(cena.largura, cena.altura, c.id);
   aoTrocarCena?.(c, cena);
 }
+/** O que a biblioteca de NPCs do mestre precisa da campanha. */
+function npcsDe(c: Campanha): CtxNpcs {
+  return {
+    c,
+    criatura: (id) => criaturaPorId(c, id) as (CriaturaSalva & Record<string, unknown>) | undefined,
+    criarCriatura: (v) => criarCriatura(c, v),
+    avisar: () => avisar(c.id, 'estado'),
+  };
+}
+
 /** O que a biblioteca de cenários precisa do mapa da campanha. */
 function cenariosDe(c: Campanha): CtxCenarios {
   return {
@@ -769,10 +798,37 @@ function aplicarDano(c: Campanha, alvo: Peca, cr: CriaturaSalva | undefined, fic
 
 function criarCriatura(c: Campanha, v: Criatura) {
   const novo = db.prepare(
-    `INSERT INTO campanha_criaturas (campanha_id, tipo, nome, tamanho, pv_max, defesa, ataque, dano, limiar_maior, limiar_grave, notas, iniciativa, criada_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(c.id, v.tipo, v.nome, v.tamanho, v.pv_max, v.defesa, v.ataque, v.dano, v.limiar_maior, v.limiar_grave, v.notas, v.iniciativa, Date.now());
+    `INSERT INTO campanha_criaturas (campanha_id, tipo, categoria, nome, tamanho, pv_max, defesa, ataque, dano, limiar_maior, limiar_grave, notas, iniciativa, criada_em)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(c.id, v.tipo, v.categoria ?? '', v.nome, v.tamanho, v.pv_max, v.defesa, v.ataque, v.dano, v.limiar_maior, v.limiar_grave, v.notas, v.iniciativa, Date.now());
   return Number(novo.lastInsertRowid);
+}
+
+// ---------- Ficha completa de NPCs e inimigos (D&D) ----------
+
+const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+/** A ficha de uma criatura fica na mesma tabela das fichas dos jogadores, com este "dono". */
+export const donoFichaCriatura = (crId: number) => `cr:${crId}`;
+const fichaDaCriaturaCompleta = (c: Campanha, crId: number) => (c.sistema === 'dnd' ? fichaDe(c, donoFichaCriatura(crId)) : undefined);
+
+/** Depois de salvar a ficha: PV, CA, ataque, dano e iniciativa da biblioteca seguem a ficha (as cópias no mapa também). */
+function sincronizarComFicha(c: Campanha, cr: CriaturaSalva, resumo: Record<string, unknown>) {
+  const f = fichaDaCriaturaCompleta(c, cr.id);
+  if (!f) return;
+  const mod = (v: unknown) => Math.floor(((Number(v) || 10) - 10) / 2);
+  const ataque = Number.isInteger(resumo.ataque) && Math.abs(Number(resumo.ataque)) <= 50 ? Number(resumo.ataque) : Number(f.bba) + mod(f.forca);
+  const dano = typeof resumo.dano === 'string' && /^(\d{1,2}d\d{1,3}|\d{1,3})([+-](\d{1,2}d\d{1,3}|\d{1,3}))*$/i.test(resumo.dano.replace(/\s/g, '')) ? resumo.dano.replace(/\s/g, '').toLowerCase() : cr.dano;
+  const pv = Number(f.pv_max);
+  db.prepare('UPDATE campanha_criaturas SET pv_max = ?, defesa = ?, ataque = ?, dano = ?, iniciativa = ? WHERE id = ?').run(
+    pv, Number(f.ca), ataque, dano, mod(f.destreza) + (Number(f.ini_extra) || 0), cr.id,
+  );
+  // Cópias que já estavam com o máximo antigo (ou abaixo do novo) ficam no limite da ficha.
+  db.prepare('UPDATE mapa_pecas SET pv = CASE WHEN pv IS NULL THEN NULL ELSE MIN(pv, ?) END, pv_max = CASE WHEN pv_max IS NULL THEN NULL ELSE ? END WHERE criatura_id = ? AND campanha_id = ?').run(pv, pv, cr.id, c.id);
+}
+
+function apagarFichaDaCriatura(c: Campanha, crId: number) {
+  db.prepare('DELETE FROM fichas WHERE guild_id = ? AND user_id = ?').run(c.guild_id, donoFichaCriatura(crId));
+  db.prepare('DELETE FROM personagem_magias WHERE guild_id = ? AND user_id = ?').run(c.guild_id, donoFichaCriatura(crId));
 }
 
 /** Põe uma cópia da biblioteca no mapa: Goblin, Goblin 2... cada uma com a sua vida. Devolve o erro em texto. */
@@ -1035,6 +1091,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const pulso = acao.match(/^pulso\/(\d+)$/);
     if (pulso) return json(res, 200, pulsoDa(c.id, Number(pulso[1])));
     if (acao === 'imagem') return servirImagem(res, mapaDe(c.id).imagem);
+    if (acao === 'npcs/biblioteca' || acao.startsWith('npcs/imagem/')) {
+      if (!souMestre) return json(res, 403, { erro: 'Só o mestre vê a biblioteca de NPCs.' });
+      if (acao === 'npcs/biblioteca') return json(res, 200, listaNpcsDoMestre(npcsDe(c)));
+      return servirImagemNpc(npcsDe(c), res, acao.slice('npcs/imagem/'.length));
+    }
     if (acao === 'cenarios' || acao.startsWith('cenario/mini/')) {
       if (!souMestre) return json(res, 403, { erro: 'Só o mestre vê a biblioteca de cenários.' });
       if (acao === 'cenarios') return json(res, 200, listaDeCenarios(cenariosDe(c)));
@@ -1523,6 +1584,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   // Daqui para baixo, só o mestre da campanha.
   if (!souMestre) return json(res, 403, { erro: 'Só o mestre faz isso.' });
 
+  if (acao.startsWith('npcs/')) {
+    const r = tratarNpcs(npcsDe(c), acao, await lerJson<Record<string, unknown>>(req, 4_000));
+    if (r) return json(res, r.status, r.corpo);
+  }
+
   if (acao.startsWith('cenario/')) {
     const r = await tratarCenarios(cenariosDe(c), acao, await lerJson<Record<string, unknown>>(req, 300_000));
     if (r) return json(res, r.status, r.corpo);
@@ -1811,9 +1877,9 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
       const cr = criaturaPorId(c, b.id);
       if (!cr) return json(res, 404, { erro: 'Personagem da biblioteca não encontrado.' });
       db.prepare(
-        `UPDATE campanha_criaturas SET tipo = ?, nome = ?, tamanho = ?, pv_max = ?, defesa = ?, ataque = ?, dano = ?, limiar_maior = ?,
+        `UPDATE campanha_criaturas SET tipo = ?, categoria = ?, nome = ?, tamanho = ?, pv_max = ?, defesa = ?, ataque = ?, dano = ?, limiar_maior = ?,
          limiar_grave = ?, notas = ?, iniciativa = ? WHERE id = ?`,
-      ).run(v.tipo, v.nome, v.tamanho, v.pv_max, v.defesa, v.ataque, v.dano, v.limiar_maior, v.limiar_grave, v.notas, v.iniciativa, cr.id);
+      ).run(v.tipo, v.categoria ?? '', v.nome, v.tamanho, v.pv_max, v.defesa, v.ataque, v.dano, v.limiar_maior, v.limiar_grave, v.notas, v.iniciativa, cr.id);
       db.prepare('UPDATE mapa_pecas SET tipo = ?, tamanho = ?, pv = CASE WHEN ? IS NULL THEN NULL ELSE MIN(COALESCE(pv, ?), ?) END WHERE criatura_id = ? AND campanha_id = ?').run(
         v.tipo, v.tamanho, v.pv_max, v.pv_max, v.pv_max, cr.id, c.id,
       );
@@ -1835,6 +1901,29 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     db.prepare('DELETE FROM mapa_pecas WHERE criatura_id = ? AND campanha_id = ?').run(cr.id, c.id);
     apagarImagem(cr.imagem);
     db.prepare('DELETE FROM campanha_criaturas WHERE id = ?').run(cr.id);
+    apagarFichaDaCriatura(c, cr.id);
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true });
+  }
+
+  // Ficha completa de um NPC ou inimigo (D&D 3.5), igual à de um jogador. A biblioteca guarda o resumo (PV, CA,
+  // ataque, dano, iniciativa) para o resto do mapa continuar funcionando com ela.
+  if (acao === 'criatura/ficha') {
+    if (c.sistema !== 'dnd') return json(res, 400, { erro: 'A ficha completa de NPC é do D&D 3.5.' });
+    const cr = criaturaPorId(c, b.id);
+    if (!cr) return json(res, 404, { erro: 'Personagem da biblioteca não encontrado.' });
+    const r = validarFicha('dnd', obj(b.ficha));
+    if (!r.ok) return json(res, 400, { erro: r.erro });
+    salvarFichaDnd(c, donoFichaCriatura(cr.id), r.valores);
+    sincronizarComFicha(c, cr, obj(b.resumo));
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true });
+  }
+
+  if (acao === 'criatura/ficha/tirar') {
+    const cr = criaturaPorId(c, b.id);
+    if (!cr) return json(res, 404, { erro: 'Personagem da biblioteca não encontrado.' });
+    apagarFichaDaCriatura(c, cr.id);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }
@@ -2172,6 +2261,8 @@ export function apagarMapa(campanhaId: number) {
   apagarImagemDeMapa(m?.imagem, campanhaId); // os da biblioteca de cenários do mestre ficam
   for (const p of db.prepare('SELECT imagem FROM mapa_pecas WHERE campanha_id = ? AND imagem IS NOT NULL').all(campanhaId) as { imagem: string }[]) apagarImagem(p.imagem);
   for (const cr of db.prepare('SELECT imagem FROM campanha_criaturas WHERE campanha_id = ? AND imagem IS NOT NULL').all(campanhaId) as { imagem: string }[]) apagarImagem(cr.imagem);
+  const camp = campanhaPorId(campanhaId);
+  if (camp) for (const cr of db.prepare('SELECT id FROM campanha_criaturas WHERE campanha_id = ?').all(campanhaId) as { id: number }[]) apagarFichaDaCriatura(camp, cr.id);
   db.prepare('DELETE FROM mapa_pecas WHERE campanha_id = ?').run(campanhaId);
   for (const cn of cenasDe(campanhaId)) if (cn.imagem && cn.imagem !== m?.imagem) apagarImagemDeMapa(cn.imagem, campanhaId);
   db.prepare('DELETE FROM mapa_cenas WHERE campanha_id = ?').run(campanhaId);

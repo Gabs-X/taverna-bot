@@ -55,9 +55,16 @@ const efeitosDaPeca = (ctx: CtxCombate, pecaId: number) => efeitosDaCampanha(ctx
 const modsDaPeca = (ctx: CtxCombate, pecaId: number): ModsEfeito => somarEfeitos(efeitosDaPeca(ctx, pecaId).map((e) => e.mods as ModsEfeito));
 
 /** CA, CA de toque e de surpreso de uma peça (fichas: o que a ficha calculou; monstros: as notas do bestiário). */
+/** Quem é o dono da ficha da peça: o jogador, ou "cr:<id>" quando o NPC ou inimigo tem ficha completa. */
+function donoDaFicha(ctx: CtxCombate, p: PecaCombate) {
+  if (p.user_id) return p.user_id;
+  return p.criatura_id && ctx.ficha(`cr:${p.criatura_id}`) ? `cr:${p.criatura_id}` : null;
+}
+
 function defesasDe(ctx: CtxCombate, p: PecaCombate) {
-  if (p.user_id) {
-    const f = ctx.ficha(p.user_id); if (!f) return null;
+  const dono = donoDaFicha(ctx, p);
+  if (dono) {
+    const f = ctx.ficha(dono); if (!f) return null;
     const calc = obj(detalhesDe(f).calc);
     return { ca: Number(f.ca), toque: Number(calc.toque) || null, surpresa: Number(calc.surpresa) || null, rd: lerRD(String(detalhesDe(f).rd ?? '')) };
   }
@@ -168,6 +175,14 @@ async function atacar(ctx: CtxCombate, b: Record<string, unknown>): Promise<Resp
     if (m.dano && dano) dano += sinal(m.dano);
     decisivo = String(o.decisivo || 'x2');
     nomeArma = /^([^+(\d]+?)\s*[+-]\d/.exec(String(cr?.notas ?? '').split('\n')[2] ?? '')?.[1]?.trim() || 'ataque';
+    // NPC com ficha completa: a arma vem da ficha dele (calculada na página do mestre, como a de um jogador).
+    const a = obj(b.arma);
+    if (npc.criatura_id && ctx.ficha(`cr:${npc.criatura_id}`) && (a.ataque !== undefined || Array.isArray(a.sequencia))) {
+      bonus = (Array.isArray(a.sequencia) ? a.sequencia : [a.ataque]).slice(0, 5).map((n) => Math.round(Number(n)));
+      dano = String(a.dano ?? '').replace(/\s/g, '').toLowerCase();
+      extra = String(a.extra ?? '').trim();
+      decisivo = String(a.decisivo ?? 'x2'); distancia = !!a.distancia; nomeArma = String(a.nome ?? 'ataque').slice(0, 40);
+    }
   } else {
     const ficha = ctx.ficha(ctx.userId);
     if (!ficha) return erro(400, 'Crie o seu personagem antes de atacar.');

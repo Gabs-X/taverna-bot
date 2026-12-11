@@ -582,3 +582,63 @@ test('cenários: mapa importado entra no histórico, vai para a biblioteca, volt
   assert.ok(!existsSync(`dados/mapas/${arqOutro}`));
   assert.ok(existsSync(`dados/mapas/${arquivoA.imagem}`));
 });
+
+test('NPC e inimigo com ficha completa (D&D): tipo, ficha no estado do mestre, ataque pela ficha e biblioteca do mestre', async () => {
+  const M = '100000000000000001', J = '300000000000000003';
+  const nova = (nome: string) => Number(db.prepare("INSERT INTO campanhas (guild_id, nome, sistema, mestre_id, criada_em) VALUES ('g', ?, 'dnd', ?, 0)").run(nome, M).lastInsertRowid);
+  const c1 = nova('Mesa D&D'), c2 = nova('Outra mesa');
+  db.prepare('INSERT INTO campanha_personagens (campanha_id, user_id) VALUES (?, ?)').run(c1, J);
+  const na = async (camp: number, quem: string, acao: string, corpo?: unknown) => {
+    const r = await fetch(`${base}/api/m/${camp}/${acao}`, {
+      method: corpo === undefined ? 'GET' : 'POST',
+      headers: { cookie: `mapa_sessao=${criarSessao(SEGREDO, quem)}`, 'Content-Type': 'application/json' },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+    return { status: r.status, corpo: (await r.json()) as any };
+  };
+  // Tipo de inimigo: só os da lista valem.
+  const { corpo: cr } = await na(c1, M, 'criatura', { tipo: 'inimigo', categoria: 'chefe', nome: 'Capitão Bandido', pv_max: 10, defesa: 12, ataque: 2, dano: '1d6' });
+  assert.equal((db.prepare('SELECT categoria FROM campanha_criaturas WHERE id = ?').get(cr.id) as { categoria: string }).categoria, 'chefe');
+  const { corpo: falso } = await na(c1, M, 'criatura', { tipo: 'npc', categoria: 'chefe', nome: 'Taverneiro' });
+  assert.equal((db.prepare('SELECT categoria FROM campanha_criaturas WHERE id = ?').get(falso.id) as { categoria: string }).categoria, '');
+  // Ficha completa: o resumo da biblioteca segue a ficha.
+  const ficha = { nome: 'Capitão Bandido', classe: 'Guerreiro', raca: 'Humano', nivel: 4, forca: 16, destreza: 13, constituicao: 14, inteligencia: 10, sabedoria: 10, carisma: 12, pv_max: 34, ca: 17, bba: 4, fort: 4, ref: 1, von: 1, ini_extra: 4, guia: '', pericias: 'intimidacao:5', detalhes: null };
+  assert.equal((await na(c1, J, 'criatura/ficha', { id: cr.id, ficha })).status, 403);
+  assert.equal((await na(c1, M, 'criatura/ficha', { id: cr.id, ficha, resumo: { ataque: 8, dano: '1d8+3' } })).status, 200);
+  const salvo = db.prepare('SELECT pv_max, defesa, ataque, dano, iniciativa FROM campanha_criaturas WHERE id = ?').get(cr.id) as Record<string, number | string>;
+  assert.deepEqual({ ...salvo }, { pv_max: 34, defesa: 17, ataque: 8, dano: '1d8+3', iniciativa: 5 });
+  // No mapa: o mestre recebe a ficha completa da cópia; o jogador não.
+  const { corpo: pos } = await na(c1, M, 'criatura/colocar', { id: cr.id, x: 100, y: 100 });
+  const doMestre = (await na(c1, M, 'estado')).corpo.pecas.find((p: { id: number }) => p.id === pos.peca);
+  assert.equal(doMestre.fichaDnd.classe, 'Guerreiro');
+  assert.equal(doMestre.fichaDnd.pv_atual, 34);
+  assert.equal(doMestre.categoria, 'chefe');
+  const doJogador = (await na(c1, J, 'estado')).corpo.pecas.find((p: { id: number }) => p.id === pos.peca);
+  assert.ok(doJogador && !doJogador.fichaDnd && !doJogador.donoFicha);
+  // Ataque pelo NPC com a arma da ficha (calculada na página): sai com o nome e o bônus da arma.
+  const { corpo: alvo } = await na(c1, M, 'criatura/colocar', { id: falso.id, x: 300, y: 300 });
+  const atk = await na(c1, M, 'combate/ataque-dnd', { alvo: alvo.peca, como: pos.peca, arma: { nome: 'Espada longa', ataque: 9, dano: '1d8+3', decisivo: '19-20/x2' }, opcoes: {} });
+  assert.equal(atk.status, 200);
+  const linha = db.prepare('SELECT texto, resultado FROM mapa_chat WHERE campanha_id = ? ORDER BY id DESC LIMIT 5').all(c1) as { texto: string; resultado: string | null }[];
+  assert.ok(linha.some((l) => /Espada longa/.test(l.texto) && /\+9/.test(String(l.resultado) + l.texto)), JSON.stringify(linha));
+  // O mestre mexe nos detalhes da ficha do NPC como na de um jogador.
+  assert.equal((await na(c1, M, 'ficha/detalhes', { user: `cr:${cr.id}`, campos: { notas: 'Odeia a guarda.' } })).status, 200);
+  // A biblioteca do mestre leva a ficha para outra campanha.
+  const g = (await na(c1, M, 'npcs/guardar', { id: cr.id })).corpo;
+  assert.equal(g.atualizado, false);
+  assert.equal((await na(c1, M, 'npcs/guardar', { id: cr.id })).corpo.atualizado, true);
+  const lista = (await na(c2, M, 'npcs/biblioteca')).corpo.lista;
+  assert.equal(lista.length, 1);
+  assert.match(lista[0].resumo, /Guerreiro 4/);
+  assert.equal((await na(c1, J, 'npcs/biblioteca')).status, 403);
+  const trazido = (await na(c2, M, 'npcs/trazer', { id: g.id })).corpo;
+  const f2 = db.prepare('SELECT classe, pv_max, detalhes FROM fichas WHERE guild_id = ? AND user_id = ?').get('g', `cr:${trazido.id}`) as { classe: string; pv_max: number; detalhes: string };
+  assert.equal(f2.classe, 'Guerreiro');
+  assert.match(f2.detalhes, /Odeia a guarda/);
+  assert.equal((db.prepare('SELECT categoria, pv_max FROM campanha_criaturas WHERE id = ?').get(trazido.id) as { categoria: string }).categoria, 'chefe');
+  // Apagar a criatura apaga a ficha dela.
+  assert.equal((await na(c2, M, 'criatura/remover', { id: trazido.id })).status, 200);
+  assert.equal(db.prepare('SELECT 1 FROM fichas WHERE user_id = ?').get(`cr:${trazido.id}`), undefined);
+  assert.equal((await na(c2, M, 'npcs/apagar', { id: g.id })).status, 200);
+  assert.equal((await na(c2, M, 'npcs/biblioteca')).corpo.lista.length, 0);
+});

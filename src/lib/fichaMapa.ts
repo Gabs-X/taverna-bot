@@ -187,8 +187,14 @@ const NOMES: Record<string, string> = {
 // ---------- Biblioteca do mestre ----------
 
 export type TipoCriatura = 'npc' | 'inimigo';
+/** Tipos de NPC e de inimigo (o que aparece no selo e no filtro da biblioteca). */
+export const CATEGORIAS_CRIATURA = {
+  npc: ['aliado', 'comerciante', 'informante', 'autoridade', 'religioso', 'arcano', 'plebeu', 'misterioso'],
+  inimigo: ['capanga', 'soldado', 'elite', 'chefe', 'monstro', 'morto-vivo', 'conjurador'],
+} as const;
+
 export type Criatura = {
-  tipo: TipoCriatura; nome: string; tamanho: number; pv_max: number | null; defesa: number | null; ataque: number | null;
+  tipo: TipoCriatura; categoria?: string; nome: string; tamanho: number; pv_max: number | null; defesa: number | null; ataque: number | null;
   dano: string; limiar_maior: number | null; limiar_grave: number | null; notas: string; iniciativa: number | null;
 };
 
@@ -204,8 +210,10 @@ export function validarCriatura(corpo: Record<string, unknown>): Resultado<Criat
     const limiar_grave = opcional(corpo, 'limiar_grave', 'Limiar Grave', 2, 199);
     if (limiar_maior !== null && limiar_grave !== null && limiar_grave <= limiar_maior) throw new Invalido('O limiar Grave precisa ser maior que o Maior.');
     const tamanho = Number(corpo.tamanho ?? 1);
+    const categoria = String(corpo.categoria ?? '');
     return {
       tipo,
+      categoria: (CATEGORIAS_CRIATURA[tipo] as readonly string[]).includes(categoria) ? categoria : '',
       nome: texto(corpo, 'nome', 'Nome', 40, true),
       tamanho: Number.isFinite(tamanho) ? Math.round(Math.min(6, Math.max(0.5, tamanho)) * 2) / 2 : 1,
       pv_max: opcional(corpo, 'pv_max', 'PV', 1, 9999),

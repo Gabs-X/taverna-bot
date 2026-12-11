@@ -804,6 +804,26 @@ const MIGRACOES: (() => void)[] = [
       CREATE INDEX IF NOT EXISTS mapa_cenarios_dono ON mapa_cenarios (dono_id, usado_em);
     `);
   },
+  // 39: tipo do NPC ou inimigo (aliado, comerciante, chefe...) e a biblioteca de NPCs do mestre, que vale em todas as
+  // campanhas dele. A ficha completa de uma criatura (igual à de um jogador) fica em fichas com user_id "cr:<id>".
+  () => {
+    db.exec(`
+      ALTER TABLE campanha_criaturas ADD COLUMN categoria TEXT NOT NULL DEFAULT '';
+      CREATE TABLE IF NOT EXISTS mestre_criaturas (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        dono_id   TEXT NOT NULL,
+        sistema   TEXT NOT NULL,
+        tipo      TEXT NOT NULL,
+        categoria TEXT NOT NULL DEFAULT '',
+        nome      TEXT NOT NULL,
+        dados     TEXT NOT NULL,
+        ficha     TEXT,
+        imagem    TEXT,
+        criada_em INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS mestre_criaturas_dono ON mestre_criaturas (dono_id, sistema);
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };
