@@ -148,7 +148,7 @@ function painelHolofote() {
   ban.hidden = !p;
   if (p) { ban.textContent = (ehDH() ? '🔦 Holofote: ' : '⚔️ Vez de ') + p.nome + (p.meu ? ' (você!)' : ''); ban.classList.toggle('minha', !!p.meu); }
   const vez = p ? p.id : null;
-  if (vez && vez !== ultimaVez && p.meu && ultimaVez !== undefined) aviso(ehDH() ? '🔦 O holofote é seu! O que você faz?' : '⚔️ É a sua vez!', 'ok', 4000);
+  if (vez && vez !== ultimaVez && p.meu && ultimaVez !== undefined) { if (ehDH()) aviso('🔦 O holofote é seu! O que você faz?', 'ok', 4000); } // no D&D quem avisa é o 23-sua-vez.js (sino e barra do turno)
   ultimaVez = vez;
 }
 
