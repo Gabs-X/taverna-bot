@@ -993,3 +993,9 @@
   .ger-item { display: flex; align-items: flex-start; gap: 5px; padding: 7px 9px; border-radius: 9px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(240, 195, 90, .18); animation: entra .2s ease-out; }
   .ger-item .ger-texto { flex: 1; font-size: 13px; line-height: 1.4; }
   .ger-item:first-child { border-color: rgba(240, 195, 90, .5); }
+
+  /* --- Ataques favoritos --- */
+  .favoritos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .favoritos .rotulo-sec { width: 100%; margin: 0; }
+  .btn.fav { background: linear-gradient(180deg, #4a2f12, #2c1b0a); color: #fbe7b5; border-color: #f0c35a; font-size: 12.5px; padding: 6px 10px; }
+  .btn.fav:hover { box-shadow: 0 0 12px rgba(240, 195, 90, .45); }

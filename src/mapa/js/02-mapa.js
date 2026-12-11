@@ -43,6 +43,7 @@ async function carregarAgora() {
   painel(); desenhar();
   conferirVez(); // chegou a minha vez no combate?
   conferirTeste(); // o mestre pediu um teste?
+  desenharFavoritos();
   if (chat.length) desenharChat(); // a foto de um NPC pode ter mudado
   // Jogador sem personagem nesta mesa: a ficha abre sozinha na primeira vez.
   if (primeira && estado.voce.jogador && !estado.voce.temFicha) abrirFicha();

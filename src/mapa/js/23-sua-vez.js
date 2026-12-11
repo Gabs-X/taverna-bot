@@ -66,5 +66,6 @@ function barraDaVez(p) {
     ['⏭️ Passar a vez', 'Termina o seu turno', () => post('combate/passar', {}).then(() => aviso('Vez passada.', 'ok', 1500)).catch((e) => aviso(e.message, 'erro'))],
   ].filter(Boolean);
   const titulo = el('div', 'bv-titulo', `⚔️ Sua vez · rodada ${estado.combate.rodada}`);
-  barra.replaceChildren(titulo, ...botoes.map(([rot, dica, fn], i) => { const b = el('button', i === botoes.length - 1 ? 'btn sec' : 'btn', rot); b.type = 'button'; b.title = dica; b.onclick = fn; return b; }));
+  const normais = botoes.map(([rot, dica, fn], i) => { const b = el('button', i === botoes.length - 1 ? 'btn sec' : 'btn', rot); b.type = 'button'; b.title = dica; b.onclick = fn; return b; });
+  barra.replaceChildren(titulo, ...botoesFavoritos(false), ...normais);
 }

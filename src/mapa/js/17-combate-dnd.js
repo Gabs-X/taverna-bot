@@ -132,6 +132,8 @@ function desenharAtaqueDnd() {
   const surp = ck('ad-surpreso', 'Alvo desprevenido', 'O alvo perde a Destreza na CA (ainda não agiu, foi surpreendido...)');
   const toque = ck('ad-toque', 'Ataque de toque', 'Contra a CA de toque (magias de toque, rede...)');
   const venceRd = ck('ad-rd', 'Minha arma vence a RD do alvo', 'Arma de prata contra lobisomem, mágica contra RD/mágica...');
+  let furia = null;
+  if (!mestre && g.classe === 'barbaro') { const fu = furia = ck('ad-furia', '😡 Com Fúria', 'Entra em Fúria antes de atacar (se ainda não estiver)', emFuria(eu)); if (emFuria(eu)) fu.disabled = true; }
   corpo.append(opc);
   const linha = el('div', 'linha');
   if (!mestre && temTalento(g, 'ataque-poderoso')) {
@@ -169,15 +171,22 @@ function desenharAtaqueDnd() {
       corpoReq.como = Number($('ataque-como').value);
       if (!corpoReq.como) return aviso('Escolha no painel por qual NPC o mestre ataca.', 'erro', 3000);
       opcoes.dano = $('ad-dano').value.trim(); opcoes.decisivo = $('ad-decisivo').value; opcoes.distancia = $('ad-dist').checked;
-    } else corpoReq.arma = { nome: a.nome, sequencia: a.seqNumeros, dano: a.dadoDano === '—' ? '' : a.dadoDano + (a.danoMod ? sinal(a.danoMod) : ''), extra: a.extra, decisivo: a.decisivo, distancia: !a.perto };
+    } else corpoReq.arma = pedidoDaArma(a);
     ir.disabled = true;
+    // Fúria marcada e ainda não ativa: o ataque vai pelo favorito, que entra em Fúria e recalcula a ficha antes.
+    if (!mestre && furia && furia.checked && !emFuria(eu)) {
+      $('modal-ataque-dnd').hidden = true;
+      return usarFavorito({ arma: a.id ?? a.nome, armaNome: a.nome, total: opcoes.total, flanqueando: opcoes.flanqueando, investida: opcoes.investida, poderoso: opcoes.ataquePoderoso, extra: opcoes.bonusExtra, furia: true }).finally(() => { ir.disabled = false; });
+    }
     post('combate/ataque-dnd', corpoReq).then((r) => {
       $('modal-ataque-dnd').hidden = true;
       if (!prefs.painel) alternar('painel'); abrirAba('chat');
       aviso(r.acertos ? `💥 ${r.acertos} de ${r.ataques} acerto${r.ataques === 1 ? '' : 's'}!` : 'Errou!', r.acertos ? 'ok' : '', 2000);
     }).catch((e) => aviso(e.message, 'erro')).finally(() => { ir.disabled = false; });
   };
-  corpo.append(ir);
+  const linhaIr = el('div', 'linha'); linhaIr.append(ir);
+  if (!mestre) { const fav = el('button', 'btn sec', '⭐ Salvar como favorito'); fav.type = 'button'; fav.title = 'Guarda esta combinação num botão (cartão do personagem e barra da sua vez)'; fav.onclick = () => salvarFavoritoDoModal(arma(), { total, flanq, inv, furia }); linhaIr.append(fav); }
+  corpo.append(linhaIr);
 }
 
 /** No painel da peça escolhida: os efeitos dela. */
