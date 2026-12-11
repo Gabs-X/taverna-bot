@@ -108,6 +108,7 @@ copo.addEventListener('pointerdown', (e) => {
   Object.assign(mao, { segurando: true, energia: 0, ult: { x: e.clientX, y: e.clientY, t: performance.now() }, inicio: performance.now() });
   copo.classList.add('segurando');
   somDado(0.3, 2);
+  avisarChacoalho('inicio');
   balancar();
 });
 copo.addEventListener('pointermove', (e) => {
@@ -118,6 +119,7 @@ copo.addEventListener('pointermove', (e) => {
   mao.energia = Math.min(100, mao.energia + vel * 4.5);
   mao.vel = vel; mao.dir = { x: dx, y: dy };
   // Batidas: mais rápido o chacoalhar, mais batidas (e mais fortes).
+  if (agora - (mao.vivoEm || 0) > 180) avisarChacoalho('meio');
   if (vel > 0.25 && agora - mao.somEm > Math.max(35, 140 - vel * 45)) { mao.somEm = agora; somDado(Math.min(1, 0.2 + vel / 3), 1 + Math.floor(Math.random() * 2)); }
 });
 const soltarCopo = (e) => {
@@ -151,6 +153,7 @@ function balancar() {
 
 async function jogarDados() {
   const expr = expressaoDaMao(), forca = mao.energia;
+  avisarChacoalho('fim');
   mao.jogando = true; cancelAnimationFrame(mao.anim);
   copo.classList.add('jogando');
   copo.querySelectorAll('.dado-mao').forEach((d, i) => {
@@ -182,5 +185,42 @@ function somDado(forca, batidas = 1) {
     }
   } catch { /* sem áudio: segue sem som */ }
 }
+
+// ---------- Chacoalhar ao vivo: a mesa toda vê os dados tremendo ----------
+/** Conta para a mesa que estou chacoalhando (com a força), para todos sentirem o suspense. */
+function avisarChacoalho(fase) {
+  mao.vivoEm = performance.now();
+  post('efeito', { tipo: 'chacoalho', fase, forca: Math.round(mao.energia), dados: mao.dados, dualidade: mao.dualidade }).catch(() => {});
+}
+
+const chacoalhos = new Map(); // quem → { caixa, forca, ate, anim }
+function receberChacoalho(d) {
+  if (!estado || d.quem === estado.voce.id) return; // o meu eu já vejo na minha mesa
+  let c = chacoalhos.get(d.quem);
+  if (d.fase === 'fim') {
+    if (c) { c.caixa.classList.add('caindo'); for (let k = 0; k < 4; k++) setTimeout(() => somDado(Math.max(0.1, 0.45 - k * 0.1), 1), 120 + k * 90); setTimeout(() => tirarChacoalho(d.quem), 700); }
+    return;
+  }
+  if (!c) {
+    const caixa = el('div', 'chacoalho-vivo');
+    const lista = d.dualidade ? [svgDado(12, 'esperanca'), svgDado(12, 'medo')] : FACES_MAO.flatMap((f) => Array(Number(d.dados && d.dados[f]) || 0).fill(svgDado(f)));
+    const dados = el('div', 'cv-dados'); dados.innerHTML = lista.slice(0, 12).map((s) => '<span class="dado-mao">' + s + '</span>').join('');
+    caixa.append(el('div', 'cv-quem', '🤲 ' + (nomeDeQuem(d.quem) || 'Alguém') + ' está chacoalhando…'), dados);
+    let pai = $('chacoalhos'); if (!pai) { pai = el('div'); pai.id = 'chacoalhos'; $('palco').append(pai); }
+    pai.append(caixa);
+    c = { caixa, forca: 0, ate: 0, anim: 0, som: 0 }; chacoalhos.set(d.quem, c);
+    const passo = () => {
+      const agora = performance.now();
+      if (agora > c.ate) return tirarChacoalho(d.quem); // parou de chegar notícia: some sozinho
+      const f = 1.5 + c.forca / 9;
+      for (const s of c.caixa.querySelectorAll('.dado-mao')) { const r = () => (Math.random() * 2 - 1) * f; s.style.transform = 'translate(' + r() + 'px,' + r() + 'px) rotate(' + r() * 5 + 'deg)'; }
+      if (c.forca > 15 && agora - c.som > 260 - c.forca * 1.6) { c.som = agora; somDado(0.08 + c.forca / 600, 1); } // bem baixinho: o barulho de verdade é de quem segura
+      c.anim = requestAnimationFrame(passo);
+    };
+    c.anim = requestAnimationFrame(passo);
+  }
+  c.forca = Math.max(c.forca * 0.6, Number(d.forca) || 0); c.ate = performance.now() + 4000;
+}
+function tirarChacoalho(quem) { const c = chacoalhos.get(quem); if (!c) return; cancelAnimationFrame(c.anim); c.caixa.remove(); chacoalhos.delete(quem); }
 
 aplicarModoRolagem();

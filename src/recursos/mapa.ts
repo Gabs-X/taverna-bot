@@ -1293,9 +1293,9 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
 
   // Efeitos ao vivo para a mesa toda: traço de desenho, reação em cima da peça e "olhem aqui" do mestre.
   if (acao === 'efeito') {
-    const b = await lerJson<{ tipo: string; id: string; pontos: unknown; fim: boolean; emoji: string; peca: number; x: number; y: number; a: unknown; b: unknown }>(req, 16_000);
+    const b = await lerJson<{ tipo: string; id: string; pontos: unknown; fim: boolean; emoji: string; peca: number; x: number; y: number; a: unknown; b: unknown; dados: unknown; dualidade: boolean; fase: string; forca: number }>(req, 16_000);
     const agora = Date.now(), chave = `${userId}:${b.tipo}`;
-    if (agora - (ultimoEfeito.get(chave) ?? 0) < (b.tipo === 'laser' || b.tipo === 'regua' ? (b.fim ? 0 : 60) : 500)) return json(res, 200, { ok: false });
+    if (agora - (ultimoEfeito.get(chave) ?? 0) < (b.tipo === 'laser' || b.tipo === 'regua' ? (b.fim ? 0 : 60) : b.tipo === 'chacoalho' ? (b.fase === 'meio' ? 150 : 0) : 500)) return json(res, 200, { ok: false });
     const m = mapaDe(c.id);
     let ef: Record<string, unknown>;
     if (b.tipo === 'laser') {
@@ -1315,6 +1315,12 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
       const a = ponto(b.a), z = ponto(b.b);
       if (!a || !z) return json(res, 400, { erro: 'Régua inválida.' });
       ef = { tipo: 'regua', a, b: z, fim: !!b.fim };
+    } else if (b.tipo === 'chacoalho') {
+      // Alguém chacoalhando os dados no modo Na mão: a mesa toda vê os dados tremendo até caírem (o sorteio é o /r de sempre).
+      const dados: Record<string, number> = {};
+      if (b.dados && typeof b.dados === 'object') for (const [f, n] of Object.entries(b.dados as Record<string, unknown>)) if ([4, 6, 8, 10, 12, 20, 100].includes(Number(f))) dados[f] = Math.max(0, Math.min(20, Math.trunc(Number(n) || 0)));
+      const fase = ['inicio', 'meio', 'fim'].includes(String(b.fase)) ? String(b.fase) : 'meio';
+      ef = { tipo: 'chacoalho', dados, dualidade: !!b.dualidade, fase, forca: Math.round(limitar(b.forca, 0, 100, 0)) };
     } else if (b.tipo === 'foco') {
       if (!souMestre) return json(res, 403, { erro: 'Só o mestre chama a atenção de todos.' });
       ef = { tipo: 'foco', x: Math.round(limitar(b.x, 0, m.largura, 0)), y: Math.round(limitar(b.y, 0, m.altura, 0)) };

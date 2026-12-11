@@ -116,6 +116,7 @@ function receberEfeito(d) {
   if (d.tipo === 'som') return tocarSom(d);
   if (d.tipo === 'som-parar') return pararSons();
   if (d.tipo === 'regua') return receberRegua(d);
+  if (d.tipo === 'chacoalho') return receberChacoalho(d);
   if (d.tipo === 'laser') {
     if (d.quem === estado.voce.id) return; // o meu já está na tela
     const t = tracos.get(d.id) || { pontos: [], quem: d.quem };
