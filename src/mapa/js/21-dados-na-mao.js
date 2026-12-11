@@ -85,7 +85,7 @@ function desenharMao(novo) {
   const vazio = !lista.length;
   $('copo').classList.toggle('vazio', vazio);
   $('copo-limpar').hidden = vazio;
-  $('copo-dica').textContent = vazio ? 'Clique nos dados acima para pegá-los' : `${expressaoDaMao().replace(/^\/(r|dh) /, '').replace(/ # .*$/, '')} · segure aqui, chacoalhe e solte`;
+  $('copo-dica').textContent = mao.teste ? `🎯 ${mao.teste.nome} (1d20${comMod(mao.teste.bonus)}): segure, chacoalhe e solte` : vazio ? 'Clique nos dados acima para pegá-los' : `${expressaoDaMao().replace(/^\/(r|dh) /, '').replace(/ # .*$/, '')} · segure aqui, chacoalhe e solte`;
 }
 
 function expressaoDaMao() {
@@ -164,9 +164,11 @@ async function jogarDados() {
   });
   // Os dados batendo na mesa: várias batidas que vão ficando mais fracas.
   for (let k = 0; k < 5; k++) setTimeout(() => somDado(Math.max(0.15, 0.9 - k * 0.18), 2), 180 + k * (70 + k * 25));
-  try { await enviar(expr); } catch (e) { aviso(e.message || String(e), 'erro'); }
+  const teste = mao.teste; // jogada valendo para o teste que o mestre pediu
+  try { if (teste) await post('teste/rolar', { id: teste.id, bonus: teste.bonus }); else await enviar(expr); } catch (e) { aviso(e.message || String(e), 'erro'); }
   setTimeout(() => {
     copo.classList.remove('jogando'); mao.jogando = false; $('copo-energia').style.width = '0%';
+    if (teste && mao.teste === teste) { sairDoTesteNaMao(); return; }
     desenharMao(true); // os dados voltam para a mão: é só chacoalhar de novo para repetir
   }, 900);
 }

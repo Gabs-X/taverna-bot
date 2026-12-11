@@ -34,6 +34,7 @@ import {
   LIMITE_TEXTO,
   limitar,
   posicaoInicial,
+  pedacos,
   rolarEntrada,
   textoDoPersonagem,
   textoParaDiscord,
@@ -369,6 +370,7 @@ async function montarEstado(c: Campanha, userId: string) {
 
   return {
     campanha: { nome: c.nome, sistema: c.sistema, mestre: donos.get(c.mestre_id)?.nome ?? 'Mestre', mestreId: c.mestre_id, mestreAvatar: donos.get(c.mestre_id)?.avatar ?? null, discord: linkDiscord(c) },
+    teste: testeVisivel(c, userId, souMestre),
     voce: { id: userId, mestre: souMestre, jogador: !!minha, pecaId: minha?.id ?? null, temFicha: !!fichaDe(c, userId), ...donos.get(userId)! },
     mapa: {
       versao: m.versao, temImagem: !!m.imagem, largura: m.largura, altura: m.altura, grade: m.grade,
@@ -512,6 +514,21 @@ async function personaDe(c: Campanha, userId: string, pecaId: number | null | un
 }
 
 type Fala = { userId: string; pecaId: number | null | undefined; autor: string; tipo: LinhaChat['tipo']; texto: string; resultado: ResultadoLinha | null };
+
+// ---------- Mestre pede teste ----------
+// "Todos rolem Observar, CD 15": cada jogador escolhido recebe um botão que rola com o bônus da ficha (ou na mão);
+// o mestre vê quem rolou e quem passou. A CD fica só com o mestre. Vive na memória: é coisa do momento.
+type Teste = { id: number; nome: string; tipo: 'pericia' | 'resistencia' | 'atributo'; chave: string; cd: number | null; alvos: string[]; resultados: Record<string, { total: number; d20: number; nome: string }>; criado: number };
+const testes = new Map<number, Teste>();
+let proximoTeste = 1;
+function testeVisivel(c: Campanha, userId: string, souMestre: boolean) {
+  const t = testes.get(c.id);
+  if (!t) return null;
+  if (souMestre) return t;
+  if (!t.alvos.includes(userId)) return null;
+  const meu = t.resultados[userId];
+  return { id: t.id, nome: t.nome, tipo: t.tipo, chave: t.chave, rolou: meu ? meu.total : null };
+}
 
 /** D&D: passa para o próximo da iniciativa (os efeitos de quem começa o turno perdem uma rodada). */
 async function avancarTurnoDnd(c: Campanha, userId: string, souMestre: boolean) {
@@ -1439,6 +1456,23 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { ok: true, em: Date.now() });
   }
 
+  if (acao === 'teste/rolar') {
+    const t = testes.get(c.id);
+    const b = await lerJson<{ id: number; bonus: number }>(req);
+    if (!t || t.id !== Number(b.id)) return json(res, 404, { erro: 'Esse teste já acabou.' });
+    if (!t.alvos.includes(userId)) return json(res, 403, { erro: 'O mestre não pediu esse teste para você.' });
+    if (t.resultados[userId]) return json(res, 400, { erro: 'Você já rolou esse teste.' });
+    const bonus = Math.round(limitar(b.bonus, -30, 60, 0));
+    const r = rolar(`1d20${bonus < 0 ? bonus : '+' + bonus}`);
+    const d20 = r.total - bonus;
+    const ficha = fichaDe(c, userId);
+    t.resultados[userId] = { total: r.total, d20, nome: String(ficha?.nome ?? (await autorDe(c, userId))) };
+    const resultado: ResultadoLinha = { tipo: 'dados', expressao: `1d20${bonus < 0 ? bonus : '+' + bonus}`, total: r.total, pedacos: pedacos(r) };
+    gravarChat(c, userId, await autorDe(c, userId), 'dados', `🎯 Teste de ${t.nome}`, resultado, false, true);
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true, total: r.total });
+  }
+
   if (acao === 'combate/passar') {
     const m = mapaDe(c.id);
     if (!m.combate || c.sistema !== 'dnd') return json(res, 400, { erro: 'Não há combate de D&D em andamento.' });
@@ -1477,6 +1511,33 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
 
   if (acao === 'livro/remover') {
     rmSync(arquivoLivro(c), { force: true });
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true });
+  }
+
+  if (acao === 'teste/pedir') {
+    const b = await lerJson<{ nome: string; tipo: string; chave: string; cd: number | null; alvos: string[] }>(req);
+    const tipo = (['pericia', 'resistencia', 'atributo'] as const).find((x) => x === b.tipo);
+    const nome = String(b.nome ?? '').trim().slice(0, 40), chave = String(b.chave ?? '').trim().slice(0, 40);
+    if (!tipo || !nome || !chave) return json(res, 400, { erro: 'Escolha o que vai ser testado.' });
+    const jogadores = new Set(pecasDaCena(c, mapaDe(c.id)).map((p) => p.user_id).filter((u): u is string => !!u));
+    const alvos = (Array.isArray(b.alvos) ? b.alvos.map(String) : []).filter((u) => jogadores.has(u));
+    if (!alvos.length) return json(res, 400, { erro: 'Escolha quem rola (os jogadores precisam estar no mapa).' });
+    const cd = b.cd === null || b.cd === undefined || (b.cd as unknown) === '' ? null : Math.round(limitar(b.cd, 1, 80, 10));
+    testes.set(c.id, { id: proximoTeste++, nome, tipo, chave, cd, alvos, resultados: {}, criado: Date.now() });
+    gravarChat(c, userId, await autorDe(c, userId), 'msg', `🎯 O mestre pede um teste de ${nome}${alvos.length === jogadores.size ? ' para todos' : ''}. Use o botão que apareceu no mapa.`, null, false);
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true });
+  }
+
+  if (acao === 'teste/encerrar') {
+    const t = testes.get(c.id);
+    testes.delete(c.id);
+    if (t && Object.keys(t.resultados).length) {
+      const lista = Object.values(t.resultados).sort((a, b) => b.total - a.total)
+        .map((r) => `${r.nome} ${r.total}${t.cd !== null ? (r.total >= t.cd ? ' ✅' : ' ❌') : ''}`).join(', ');
+      gravarChat(c, userId, await autorDe(c, userId), 'msg', `🎯 ${t.nome}${t.cd !== null ? ` (CD ${t.cd})` : ''}: ${lista}.`.slice(0, LIMITE_TEXTO), null, true);
+    }
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }

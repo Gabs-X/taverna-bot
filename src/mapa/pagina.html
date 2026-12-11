@@ -174,7 +174,7 @@
       <div class="rotulo-campo">📐 Tamanho de cada casa da grade (em pixels da imagem)</div>
       <div class="linha"><input id="grade" type="number" min="10" max="400" placeholder="Tamanho da casa (px)"><button id="salvar-grade" class="btn sec">Aplicar</button></div>
       <div class="linha"><button id="limpar-chat" class="btn sec">🧹 Limpar o chat</button></div>
-      <div class="linha"><button id="iniciar-combate" class="btn">⚔️ Iniciar combate</button></div>
+      <div class="linha"><button id="iniciar-combate" class="btn">⚔️ Iniciar combate</button><button id="pedir-teste" class="btn sec" title="Todos rolam uma perícia, resistência ou atributo; você vê quem passou">🎯 Pedir teste</button></div>
       <div class="linha"><span class="mudo" style="white-space:nowrap">Vida dos inimigos</span><select id="vida-inimigos" title="O que os jogadores veem da vida dos NPCs e inimigos">
         <option value="estado">Só o estado (Ferido…)</option><option value="exata">O número de PV</option><option value="escondida">Escondida</option>
       </select></div>
@@ -340,6 +340,21 @@
     <small id="mg-sub"></small>
     <div class="linha"><input id="mg-busca" type="search" placeholder="Buscar magia (nome ou efeito)"><button id="mg-recuperar" class="btn sec" title="Use depois de descansar: as preparadas voltam e os espaços gastos ficam livres">🌙 Recuperar magias</button></div>
     <div class="bes-lista" id="mg-corpo"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal-teste" hidden>
+  <div class="caixa" style="width:min(480px,100%)">
+    <button class="fechar" data-fecha="modal-teste" title="Fechar (Esc)">✕</button>
+    <h2>🎯 Pedir teste</h2>
+    <small>Cada jogador escolhido recebe um botão que rola com o bônus da própria ficha. A CD fica só com você.</small>
+    <div class="rotulo-campo" style="margin-top:10px">O que rolar</div>
+    <select id="pt-teste" style="width:100%"></select>
+    <div class="rotulo-campo">CD (opcional, escondida)</div>
+    <input id="pt-cd" type="number" min="1" max="80" placeholder="Ex.: 15">
+    <div class="rotulo-campo">Quem rola</div>
+    <div class="linha" id="pt-alvos" style="flex-wrap:wrap"></div>
+    <div class="linha"><button id="pt-ok" class="btn">🎯 Pedir</button></div>
   </div>
 </div>
 
