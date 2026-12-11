@@ -999,3 +999,53 @@
   .favoritos .rotulo-sec { width: 100%; margin: 0; }
   .btn.fav { background: linear-gradient(180deg, #4a2f12, #2c1b0a); color: #fbe7b5; border-color: #f0c35a; font-size: 12.5px; padding: 6px 10px; }
   .btn.fav:hover { box-shadow: 0 0 12px rgba(240, 195, 90, .45); }
+
+  /* ---------- Tela do celular: abas embaixo, uma coisa de cada vez ---------- */
+  #abas-celular { display: none; }
+  body.celular { flex-direction: column; padding-bottom: calc(58px + env(safe-area-inset-bottom)); box-sizing: border-box; height: 100dvh; }
+  body.celular #abas-celular { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25 !important; height: calc(58px + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom); border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; border-top: 2px solid #8a6233; }
+  #abas-celular button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: none; border: 0; color: var(--mudo); font-family: var(--fonte-titulo); font-size: 11.5px; font-weight: 700; letter-spacing: .03em; position: relative; cursor: pointer; }
+  #abas-celular button .ico { font-size: 21px; line-height: 1; filter: grayscale(.6); opacity: .8; transition: transform .15s; }
+  #abas-celular button.on { color: var(--ouro); }
+  #abas-celular button.on .ico { filter: none; opacity: 1; transform: translateY(-2px) scale(1.12); }
+  #abas-celular button.on::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--ouro); box-shadow: 0 0 10px rgba(240, 195, 90, .6); }
+  .badge-cel { position: absolute; top: 6px; left: calc(50% + 8px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #d63c4f; color: #fff; font: 700 10px/16px var(--fonte); font-style: normal; box-sizing: border-box; }
+
+  /* O mapa ocupa tudo; o painel lateral vira as abas Dados e Chat (por cima do mapa). */
+  body.celular #palco { flex: 1; height: auto; }
+  body.celular aside { position: fixed; inset: 0 0 calc(58px + env(safe-area-inset-bottom)) 0; width: auto; height: auto; margin: 0 !important; border: 0; z-index: 20; display: none; }
+  body.celular[data-tela="dados"] aside, body.celular[data-tela="chat"] aside { display: flex; }
+  body.celular aside .cabeca, body.celular aside .abas { display: none; }
+  body.celular #dock, body.celular #bandeja, body.celular #dica-mapa, body.celular #ficha-card .fechar-lado { display: none !important; }
+  body.celular.mestre-cel #dock { display: flex !important; }
+  body.celular #topo { display: none; }
+  body.celular #combate { top: 8px; left: 50%; max-width: calc(100% - 16px); transform: translateX(-50%) scale(.82); transform-origin: top center; }
+  body.celular #ferramentas { right: 6px; top: 64px; transform: scale(.82); transform-origin: top right; }
+  body.celular #acoes-mapa { bottom: 8px; }
+  body.celular #ficha-card { top: auto; bottom: 64px; left: 8px; right: 8px; width: auto; max-height: 46%; }
+
+  /* Aba Chat: só as mensagens e a caixa de texto. */
+  body.celular[data-tela="chat"] #modo-rolagem, body.celular[data-tela="chat"] #botoes-dado, body.celular[data-tela="chat"] #mesa-dados { display: none !important; }
+  /* Aba Dados: só os dados, grandes. */
+  body.celular[data-tela="dados"] #mensagens, body.celular[data-tela="dados"] #dica, body.celular[data-tela="dados"] #barra > .linha:last-of-type { display: none; }
+  body.celular[data-tela="dados"] #aba-chat { justify-content: center; }
+  body.celular[data-tela="dados"] #barra { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 18px 16px; border-top: 0; }
+  body.celular[data-tela="dados"] .botoes-dado { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  body.celular[data-tela="dados"] .botoes-dado button { min-height: 58px; font-size: 18px; }
+  body.celular[data-tela="dados"] .copo { min-height: 220px; }
+  body.celular[data-tela="dados"] .modo-rolagem button { padding: 12px; font-size: 14px; }
+  body.celular[data-tela="dados"] #barra .linha input, body.celular[data-tela="dados"] #barra .linha select { min-height: 44px; font-size: 16px; }
+
+  /* Aba Ficha: a gaveta "Meu personagem" em tela cheia. */
+  body.celular #gaveta { position: fixed; left: 0; right: 0; top: 0; bottom: calc(58px + env(safe-area-inset-bottom)); width: auto !important; max-width: none; max-height: none; border-radius: 0; z-index: 19 !important; }
+  body.celular .modal { padding: 6px; }
+  body.celular .modal > .caixa { max-height: calc(100dvh - 12px); }
+
+  /* Os avisos da vez e dos testes ficam por cima de qualquer aba. */
+  body.celular #barra-vez { position: fixed; bottom: calc(66px + env(safe-area-inset-bottom)); left: 8px; right: 8px; transform: none; flex-wrap: wrap; justify-content: center; z-index: 24 !important; }
+  body.celular #barra-vez .bv-titulo { width: 100%; text-align: center; margin: 0 0 2px; }
+  body.celular #barra-vez .btn { flex: 1 1 40%; padding: 10px 8px; }
+  body.celular #cartao-teste { position: fixed; top: 12px; left: 12px; right: 12px; transform: none; z-index: 24 !important; }
+  body.celular #placar-teste { position: fixed; top: 12px; left: 12px; right: 12px; max-width: none; z-index: 24 !important; }
+  body.celular #toasts { position: fixed; z-index: 26 !important; }
+  body.celular #chacoalhos { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 23; }

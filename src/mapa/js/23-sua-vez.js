@@ -23,6 +23,7 @@ function conferirVez() {
 
 function avisarMinhaVez(p) {
   sinoDaVez();
+  if (navigator.vibrate) navigator.vibrate([120, 80, 120]); // no celular, treme
   document.body.classList.remove('minha-vez'); void document.body.offsetWidth; document.body.classList.add('minha-vez');
   setTimeout(() => document.body.classList.remove('minha-vez'), 2600);
   aviso(`⚔️ Sua vez, ${p.nome}!`, 'ok', 3500);

@@ -40,6 +40,7 @@ async function carregarAgora() {
   if (!ajustou) ajustar();
   if (primeira) montarBarra();
   $('painel-geradores').hidden = !(estado.voce.mestre && estado.campanha.sistema === 'dnd');
+  document.body.classList.toggle('mestre-cel', !!estado.voce.mestre); // no celular, o mestre continua com o dock
   painel(); desenhar();
   conferirVez(); // chegou a minha vez no combate?
   conferirTeste(); // o mestre pediu um teste?
