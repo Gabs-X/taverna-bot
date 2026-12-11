@@ -915,3 +915,43 @@
   .tour-pontos i.on { background: #d9a441; transform: scale(1.35); box-shadow: 0 0 0 2px rgba(217, 164, 65, .3); }
   .tour-botoes { display: flex; justify-content: space-between; gap: 8px; }
   .tour-balao button.btn.sec { background: linear-gradient(180deg, #f6e9cb, #ddc596); color: var(--tinta); border-color: #b08c55; text-shadow: none; box-shadow: inset 0 1px rgba(255, 255, 255, .6), 0 2px 0 #a8875a; }
+
+  /* --- Modos de rolagem: automática e na mão --- */
+  .modo-rolagem { display: flex; gap: 3px; padding: 3px; margin-bottom: 7px; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px solid #4a321d; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+  .modo-rolagem button { flex: 1; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--mudo); cursor: pointer; font-family: var(--fonte-titulo); font-size: 11.5px; font-weight: 700; letter-spacing: .03em; transition: background .18s, color .18s; }
+  .modo-rolagem button:hover { color: var(--texto); background: rgba(255, 220, 160, .06); }
+  .modo-rolagem button.on { background: var(--latao); color: #2b1a08; border-color: #7a5218; box-shadow: inset 0 1px rgba(255, 255, 255, .45), 0 1px 3px rgba(0, 0, 0, .4); }
+  .mesa-dados { display: flex; flex-direction: column; gap: 7px; }
+  .dados-escolha { display: flex; gap: 4px; flex-wrap: wrap; justify-content: space-between; }
+  .pegar-dado { position: relative; flex: 1 0 40px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px 3px; border-radius: 9px; border: 1px solid transparent; background: transparent; cursor: pointer; color: var(--mudo); transition: transform .12s, background .15s, border-color .15s; }
+  .pegar-dado:hover { background: rgba(255, 220, 160, .07); border-color: rgba(217, 164, 65, .35); transform: translateY(-2px) rotate(-4deg); }
+  .pegar-dado:active { transform: scale(.9) rotate(10deg); }
+  .pegar-dado small { font-family: var(--fonte-titulo); font-weight: 700; font-size: 10.5px; }
+  .pegar-dado.na-mao { background: rgba(240, 195, 90, .12); border-color: rgba(240, 195, 90, .5); color: var(--ouro); }
+  .pegar-dado .qtd { position: absolute; top: -4px; right: -2px; min-width: 20px; padding: 1px 5px; border-radius: 99px; background: var(--latao); color: #2b1a08; font-size: 10.5px; font-weight: 900; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+  .pegar-dado .par { display: flex; } .pegar-dado .par svg { width: 24px; height: 24px; } .pegar-dado.dualidade { flex: 1.6 0 60px; }
+  .svg-dado { width: 30px; height: 30px; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .55)); }
+  .svg-dado > polygon:first-child, .svg-dado > rect { fill: #f3e6c8; stroke: #6b4a2b; stroke-width: 1.6; stroke-linejoin: round; }
+  .svg-dado .aresta { fill: none; stroke: rgba(107, 74, 43, .45); stroke-width: 1; stroke-linejoin: round; }
+  .svg-dado text { font: 900 11px var(--fonte-titulo); fill: #3b2814; text-anchor: middle; }
+  .svg-dado.d20 > polygon:first-child { fill: #e7b85a; stroke: #7a5218; }
+  .svg-dado.d100 text { font-size: 12px; }
+  .svg-dado.esperanca > polygon:first-child { fill: #f0c35a; stroke: #8a6015; } .svg-dado.medo > polygon:first-child { fill: #7d4fa8; stroke: #3a2152; } .svg-dado.medo text { fill: #fff; }
+  .copo { position: relative; min-height: 86px; border-radius: 14px; padding: 10px 12px 14px; cursor: grab; user-select: none; touch-action: none;
+    background: radial-gradient(ellipse at 50% 35%, #3f6a3a, #24401f 70%, #182c15); border: 2px solid #6b4a2b; box-shadow: inset 0 3px 12px rgba(0, 0, 0, .65), inset 0 0 0 3px rgba(0, 0, 0, .25), 0 2px 0 rgba(255, 220, 160, .06); transition: box-shadow .2s, border-color .2s; }
+  .copo.vazio { cursor: default; }
+  .copo:not(.vazio):hover { border-color: #a87a40; }
+  .copo.segurando { cursor: grabbing; border-color: #f0c35a; box-shadow: inset 0 3px 12px rgba(0, 0, 0, .65), 0 0 18px rgba(240, 195, 90, .35); }
+  .copo-dados { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; align-items: center; min-height: 40px; }
+  .dado-mao { display: inline-block; transform: rotate(var(--r, 0deg)); transition: transform .06s linear; will-change: transform; }
+  .dado-mao .svg-dado { width: 34px; height: 34px; }
+  .dado-mao.caiu { animation: cai-na-mao .35s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes cai-na-mao { from { transform: translateY(-22px) rotate(-90deg) scale(.6); opacity: 0; } }
+  .copo.jogando .dado-mao { animation: jogar-dado .85s cubic-bezier(.2, .7, .3, 1) forwards; }
+  @keyframes jogar-dado { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 35% { transform: translate(calc(var(--vx) * .6), -34px) rotate(calc(var(--giro) * .5)); } 70% { transform: translate(var(--vx), 4px) rotate(var(--giro)); opacity: 1; } 100% { transform: translate(var(--vx), 0) rotate(var(--giro)) scale(.85); opacity: 0; } }
+  .copo-dica { text-align: center; font-size: 11.5px; color: #cfe3c4; margin-top: 4px; text-shadow: 0 1px 2px #000; }
+  .copo.vazio .copo-dica { margin-top: 18px; color: #a9c39e; font-style: italic; }
+  .copo-energia { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 4px; border-radius: 3px; background: rgba(0, 0, 0, .35); overflow: hidden; }
+  .copo-energia i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f6d585, #e2803c); transition: width .08s; }
+  .copo-limpar { position: absolute; top: 5px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .35); color: #e8d9b8; cursor: pointer; font-size: 11px; z-index: 1; }
+  .copo-limpar:hover { background: #7a2018; }

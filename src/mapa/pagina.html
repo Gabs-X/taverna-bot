@@ -143,7 +143,12 @@
   <div id="aba-chat" class="aba ativa">
     <div id="mensagens"></div>
     <div id="barra">
+      <div class="modo-rolagem" id="modo-rolagem" title="Como você quer rolar os dados"><button type="button" data-m="auto" class="on">⚡ Automática</button><button type="button" data-m="mao">🤲 Na mão</button></div>
       <div class="botoes-dado" id="botoes-dado"></div>
+      <div class="mesa-dados" id="mesa-dados" hidden>
+        <div class="dados-escolha" id="dados-escolha"></div>
+        <div class="copo vazio" id="copo" title="Segure, chacoalhe e solte para jogar"><button type="button" class="copo-limpar" id="copo-limpar" title="Devolver todos os dados" hidden>✕</button><div class="copo-dados" id="copo-dados"></div><div class="copo-dica" id="copo-dica"></div><div class="copo-energia"><i id="copo-energia"></i></div></div>
+      </div>
       <div class="linha">
         <input id="mod" type="number" placeholder="mod" title="Modificador somado aos botões">
         <select id="vantagem" title="Vantagem: no d20 rola 2 e fica com o maior; na dualidade soma um d6">

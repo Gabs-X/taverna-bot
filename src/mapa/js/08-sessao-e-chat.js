@@ -154,6 +154,7 @@ function montarBarra() {
   $('dica').textContent = estado.campanha.sistema === 'dh'
     ? '/r 2d6+3 · /dh +2 vantagem · # dá nome à rolagem' + (estado.voce.mestre ? ' · /gr e /gdh rolam escondido' : '')
     : '/r 1d20+5 · /r 4d6kh3 · # dá nome à rolagem' + (estado.voce.mestre ? ' · /gr rola escondido' : '');
+  aplicarModoRolagem(); // o modo Na mão monta os dados do sistema da mesa (Dualidade no Daggerheart)
 }
 
 /** Envia texto ao chat. Com "Escondida" marcada, o mestre transforma /r em /gr e /dh em /gdh. */
