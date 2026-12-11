@@ -97,6 +97,9 @@ type CriaturaSalva = {
 };
 type Foto = { imagem: string; versao: number };
 
+/** O tutorial da mesa (aberto, sem login). */
+export const linkDaAjuda = () => `${ENDERECO}/ajuda`;
+
 /** Link pessoal de quem rodou o /sessao mapa (vale 1 hora; ao abrir, vira uma sessão de 7 dias). */
 export function linkDoMapa(campanhaId: number, userId: string, duracao?: number) {
   return `${ENDERECO}/m/${campanhaId}?${new URLSearchParams(assinarLink(segredo(), campanhaId, userId, Date.now(), duracao))}`;
@@ -803,6 +806,7 @@ const ROTAS_MESA = /^(area(\/|$)|descanso(\/|$)|musica\/(pedir|cancelar|pedido)$
 
 // A página é montada das partes (esqueleto, estilo e src/mapa/js) uma vez, quando o bot sobe.
 const PAGINA = montarPagina();
+const AJUDA = readFileSync(new URL('../mapa/ajuda.html', import.meta.url), 'utf8');
 
 const json = (res: ServerResponse, status: number, corpo: unknown) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -871,6 +875,8 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   if (!discord) return texto(res, 503, 'Calma', 'O bot ainda está ligando. Tente de novo em instantes.');
 
   if (rota === '/') return texto(res, 200, '🗺️ Mapas da Taverna', ABRA_DE_NOVO);
+  // Tutorial da mesa, aberto: o mestre pode mandar o link no Discord antes da primeira sessão.
+  if (rota === '/ajuda') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' }); res.end(AJUDA); return; }
 
   if (rota.startsWith('/bardos/')) return tratarBardos(req, res, rota);
 

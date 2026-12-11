@@ -31,7 +31,7 @@ import { canalPorNome, canalTexto, ehMestre } from '../lib/servidor.ts';
 import { interpretarDataHora, tsCompleto, tsRelativo } from '../lib/tempo.ts';
 import { duracaoTexto } from '../lib/tela.ts';
 import type { Comando } from '../tipos.ts';
-import { anunciarNoMapa, apagarMapa, avisarMapa, liberarBardos, linkDoMapa, mapaPublico } from './mapa.ts';
+import { anunciarNoMapa, apagarMapa, avisarMapa, liberarBardos, linkDaAjuda, linkDoMapa, mapaPublico } from './mapa.ts';
 import { backupDaSessao } from './manutencao.ts';
 
 // Campanhas: um mestre cria a mesa, escolhe o sistema e adiciona os jogadores. Cada personagem é a ficha do
@@ -430,6 +430,9 @@ export const campanha: Comando = {
 
 // ---------- /sessao: tudo da sessão num comando só (marcar, abrir o mapa, iniciar e finalizar) ----------
 
+/** Botão do tutorial, ao lado do botão do mapa. */
+const botaoAjuda = () => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Como usar').setEmoji('❔').setURL(linkDaAjuda());
+
 /** Convite da sessão no privado do jogador, com o link pessoal do mapa. Devolve se conseguiu entregar (DM fechada dá false). */
 async function mandarConvite(client: Client, c: Campanha, id: string, salas?: { texto: string; voz: string }) {
   const ficha = fichaDe(c.sistema, c.guild_id, id);
@@ -448,7 +451,7 @@ async function mandarConvite(client: Client, c: Campanha, id: string, salas?: { 
     .setFooter({ text: `${SISTEMAS[c.sistema].nome} · se o botão vencer, use /sessao mapa` });
   try {
     const usuario = await client.users.fetch(id);
-    await usuario.send({ embeds: [convite], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(botao)] });
+    await usuario.send({ embeds: [convite], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(botao, botaoAjuda())] });
     return true;
   } catch {
     return false;
@@ -684,7 +687,7 @@ export const sessao: Comando = {
             ? 'Você é o mestre: importe a imagem do mapa, mova qualquer peça e role escondido no chat (`/gr 1d20`), revelando depois se quiser.'
             : 'Arraste o seu personagem pelo mapa e role no chat da mesa (`/r 1d20+3`); todo mundo vê na hora.') +
           (mapaPublico() ? '' : '\n⚠️ O mapa está no endereço local deste PC. Para a mesa abrir de fora, defina `MAPA_URL` no `.env` (veja o README).'),
-        components: [new ActionRowBuilder<ButtonBuilder>().addComponents(botao)],
+        components: [new ActionRowBuilder<ButtonBuilder>().addComponents(botao, botaoAjuda())],
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -748,7 +751,7 @@ export const sessao: Comando = {
             : '\n⚠️ Não consegui criar o canal e a call da campanha (o bot precisa da permissão **Gerenciar Canais**).') +
           (aoVivo ? '\n📅 O evento da sessão no Discord está ao vivo.' : '') +
           '\nSeu link de mestre está no botão abaixo.',
-        components: [new ActionRowBuilder<ButtonBuilder>().addComponents(botaoMestre)],
+        components: [new ActionRowBuilder<ButtonBuilder>().addComponents(botaoMestre, botaoAjuda())],
       });
     }
 

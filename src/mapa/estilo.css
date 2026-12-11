@@ -782,3 +782,4 @@
   .relatorio-pdf .cab { display: flex; justify-content: space-between; align-items: center; } .relatorio-pdf .cab b { font-family: var(--fonte-titulo); color: #4a2a0c; }
   .relatorio-pdf ul { margin: 4px 0; padding-left: 18px; } .relatorio-pdf ul.avisos li { color: #8a3b12; }
   .guia-topo .trocar + .trocar { margin-left: 0; }
+  a.ferr { text-decoration: none; }

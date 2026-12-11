@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📖 Como usar a Mesa da Taverna</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap">
+<style>
+  :root { --tinta: #2c1a0b; --mudo: #6b543a; --ouro: #b9822f; --borda: #c9a86a; --papel: #fbf3df; --fundo: #1e140c; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #3a2614, var(--fundo) 70%) fixed; color: var(--tinta); font: 16.5px/1.6 'Alegreya', Georgia, serif; }
+  header { position: sticky; top: 0; z-index: 5; background: linear-gradient(180deg, #2b1b0d, #20150b); border-bottom: 2px solid #8a6230; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  header .faixa { max-width: 1060px; margin: 0 auto; padding: 10px 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  header h1 { margin: 0 12px 0 0; font: 700 18px 'Cinzel', serif; color: #f0cf85; letter-spacing: .06em; }
+  header nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  header nav a { font: 600 13px 'Cinzel', serif; letter-spacing: .04em; color: #f6e4bd; text-decoration: none; padding: 6px 12px; border: 1px solid #7a5532; border-radius: 99px; background: rgba(0,0,0,.25); }
+  header nav a:hover, header nav a.ativo { background: linear-gradient(180deg, #e7b95a, #b9822f); color: #2a1606; border-color: #f0cf85; }
+  main { max-width: 1060px; margin: 22px auto 60px; padding: 0 18px; }
+  section.pagina { background: var(--papel); border: 1px solid var(--borda); border-radius: 14px; padding: 26px 32px; margin-bottom: 26px; box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 60px rgba(185,130,47,.10); }
+  h2 { font: 700 25px 'Cinzel', serif; color: #4a2a0c; margin: 0 0 6px; letter-spacing: .03em; }
+  h2 + .lead { margin-top: 0; color: var(--mudo); font-style: italic; }
+  h3 { font: 700 17px 'Cinzel', serif; color: #5a300a; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e0c99a; }
+  p, li { max-width: 78ch; }
+  ol, ul { padding-left: 24px; } li { margin: 4px 0; }
+  kbd { font: 600 13px 'Alegreya Sans', sans-serif; background: #fff; border: 1px solid #bfa070; border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+  code { font: 14px Consolas, monospace; background: #f1e3c2; border-radius: 5px; padding: 1px 6px; }
+  .ic { display: inline-block; min-width: 1.4em; text-align: center; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
+  .card { border: 1px solid #d8c393; border-radius: 10px; padding: 10px 14px; background: rgba(255,252,240,.8); }
+  .card b:first-child { font-family: 'Cinzel', serif; color: #4a2a0c; }
+  .dica { border-left: 4px solid var(--ouro); background: rgba(217,164,65,.13); padding: 8px 14px; border-radius: 0 10px 10px 0; margin: 12px 0; }
+  .alerta { border-left: 4px solid #a8432a; background: rgba(168,67,42,.09); padding: 8px 14px; border-radius: 0 10px 10px 0; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 15.5px; }
+  td, th { border-bottom: 1px solid #e3cfa5; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { font: 700 13px 'Cinzel', serif; color: #5a300a; }
+  .passos { counter-reset: p; list-style: none; padding-left: 0; }
+  .passos > li { counter-increment: p; position: relative; padding-left: 44px; margin: 12px 0; }
+  .passos > li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(180deg, #e7b95a, #b9822f); color: #2a1606; font: 700 15px 'Cinzel', serif; display: grid; place-items: center; box-shadow: 0 2px 5px rgba(0,0,0,.3); }
+  footer { text-align: center; color: #c9ad7a; font-size: 14px; padding-bottom: 30px; }
+  @media (max-width: 640px) { section.pagina { padding: 18px; } header h1 { width: 100%; } }
+  @media print { header { position: static; } body { background: #fff; } section.pagina { box-shadow: none; break-inside: avoid-page; } }
+</style>
+</head>
+<body>
+<header><div class="faixa">
+  <h1>🐉 Mesa da Taverna</h1>
+  <nav>
+    <a href="#comecar">Começar</a><a href="#tela">A tela</a><a href="#ficha">Ficha</a><a href="#jogar">Jogar</a><a href="#combate">Combate</a><a href="#magias">Magias</a><a href="#mestre">Mestre</a><a href="#atalhos">Atalhos</a><a href="#problemas">Problemas</a>
+  </nav>
+</div></header>
+<main>
+
+<section class="pagina" id="comecar">
+  <h2>Começar a jogar</h2>
+  <p class="lead">Um mapa de RPG no navegador ligado ao Discord: personagens, dados, ficha de D&amp;D 3.5 que se calcula sozinha, combate, magias, música e anotações.</p>
+  <ol class="passos">
+    <li><b>Peça o seu link.</b> No Discord, use <code>/sessao mapa</code>. Quando o mestre abre a sessão (<code>/sessao iniciar</code>), o link também chega no seu privado. O link é só seu e vale por algumas horas: se vencer, peça outro do mesmo jeito.</li>
+    <li><b>Crie o personagem.</b> Na primeira vez, a ficha guiada abre sozinha. Há três jeitos: (1) <b>passo a passo</b>, escolhendo raça, classe, atributos e o resto; (2) <b>📄 Importar ficha em PDF</b>, se você já tem a planilha oficial preenchida no computador; (3) <b>✍️ preencher à mão</b>, para multiclasse ou raças de outros livros.</li>
+    <li><b>Ponha um retrato.</b> No último passo (<i>Quem é</i>) use <b>🖼️ Escolher retrato</b>. A foto aparece na sua peça, no chat e no Discord.</li>
+    <li><b>Salve.</b> Clique em <b>💾 Salvar personagem</b>. A lista à direita da ficha mostra em vermelho o que ainda falta, mas dá para salvar e completar depois.</li>
+  </ol>
+  <div class="dica">💡 <b>Já tem a ficha em PDF?</b> Use <b>📄 Importar ficha em PDF</b> no topo da ficha. A plataforma lê raça, classe, nível, atributos, armas, talentos, perícias, itens e dinheiro. Depois acerta PV, CA e resistências para baterem com o papel e mostra um relatório do que ajustou. Se a sua ficha tem um número <i>menor</i> que a conta (por exemplo, esqueceu de somar um talento), ela só avisa. Confira com o mestre.</div>
+</section>
+
+<section class="pagina" id="tela">
+  <h2>A tela</h2>
+  <div class="grade">
+    <div class="card"><b>🗺️ Centro: o mapa</b><br>Arraste com o mouse para andar pelo mapa; a rodinha dá zoom. Sua peça é a que tem o seu retrato.</div>
+    <div class="card"><b>⬅️ Barra de ícones (esquerda)</b><br>Abre as gavetas: personagem, ficha, magias, descanso, livro, grupo, anotações, personagens, diário e música. O mestre tem uma segunda parte só dele.</div>
+    <div class="card"><b>➡️ Ferramentas (direita)</b><br>Enquadrar, zoom, grade, encaixar na grade, régua, dados 3D, som, névoa (mestre), livro e o botão que mostra ou esconde o chat.</div>
+    <div class="card"><b>⬇️ Barra de ações (embaixo)</b><br>Selecionar, Apontar (um sinal no mapa para todos), Desenhar, Reagir (emoji em cima da peça) e Área (círculo, cone, linha). O mestre também tem Cortina e Olhem aqui!</div>
+    <div class="card"><b>💬 Chat (direita)</b><br>Conversa e rolagens da mesa, ligado ao canal do Discord: o que se escreve num aparece no outro.</div>
+    <div class="card"><b>👥 Bandeja (embaixo do mapa)</b><br>Os personagens com a barra de vida. Clique para centralizar e ver a ficha resumida.</div>
+  </div>
+</section>
+
+<section class="pagina" id="ficha">
+  <h2>A ficha de D&amp;D 3.5</h2>
+  <p class="lead">Tudo o que dá para calcular, a ficha calcula: você escolhe e os números se ajustam.</p>
+  <h3>O que é automático</h3>
+  <ul>
+    <li><b>Atributos e modificadores</b>, com os ajustes de raça e os aumentos dos níveis 4, 8, 12, 16 e 20. Também dá para digitar os valores prontos (<i>✍️ Já tenho os valores</i>).</li>
+    <li><b>PV</b>: o dado cheio no 1º nível e a média depois, já com a Constituição. Rolou os PV na mesa? Use <i>PV a mais ou a menos</i> no passo <i>Quem é</i>.</li>
+    <li><b>CA, toque e surpreso</b>: armadura, escudo, Destreza limitada pela armadura e pela carga, tamanho, armadura natural, deflexão e a Sabedoria do monge.</li>
+    <li><b>Ataque base, ataques extras</b> (+11/+6/+1), <b>agarrar</b>, <b>resistências</b> (com a Graça Divina do paladino), <b>iniciativa</b> e <b>deslocamento</b> (armadura, carga, Movimento Rápido do bárbaro e do monge).</li>
+    <li><b>Armas</b>: ataque e dano com Força ou Destreza, 1,5 × Força em armas de duas mãos, Acuidade com Arma, Foco e Especialização, proficiência (−4 sem ela), obra-prima, armas mágicas +1 a +5 e dano extra que não multiplica no crítico (Flamejante: 1d6 fogo).</li>
+    <li><b>Perícias</b>: pontos por nível, graduação máxima, custo dobrado fora da classe, bônus de raça e de talentos, penalidade de armadura (dobrada em Natação).</li>
+    <li><b>Talentos</b> com pré-requisitos conferidos; os que mudam números entram na ficha sozinhos.</li>
+    <li><b>Magias por dia</b>, com as adicionais pelo atributo, magias conhecidas do bardo e do feiticeiro, grimório do mago e domínios do clérigo.</li>
+    <li><b>Carga</b>: o peso da armadura, das armas e dos itens contra a sua Força.</li>
+  </ul>
+  <h3>Ajustes (passo <i>Quem é</i>)</h3>
+  <p>Para o que a regra não cobre (itens mágicos, regra da casa, licantropia): PV, CA extra, resistências (todas ou uma só), iniciativa, pontos de perícia e talentos extras. Cada arma também tem um ajuste de <b>atq</b> e <b>dano</b>.</p>
+  <h3>📜 Ficha completa</h3>
+  <p>Pela barra de ícones (<span class="ic">📜</span>). <b>Clique em qualquer número para rolar no chat</b>: atributos, resistências, iniciativa, perícias, ataque e dano. Ali também ficam os PV (com dano não letal e PV temporários), os efeitos ativos, a Fúria, as formas (licantropo, forma selvagem) e o botão <b>🖨️ Imprimir/PDF</b>.</p>
+  <h3>⬆️ Subir de nível</h3>
+  <p>Na gaveta <span class="ic">🧙</span> <i>Meu personagem</i>, use <b>⬆️ Subir de nível</b>: a ficha abre no novo nível e diz o que escolher (perícias, talento, aumento de atributo, magias).</p>
+</section>
+
+<section class="pagina" id="jogar">
+  <h2>Jogando</h2>
+  <h3>🚶 Mover a peça</h3>
+  <p>Arraste a sua peça ou use <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> (ou as setas): uma casa por tecla.</p>
+  <h3>🎲 Rolar dados</h3>
+  <ul>
+    <li>Os botões <b>D4 … D100</b> embaixo do chat, com o <i>mod</i> ao lado.</li>
+    <li>No chat: <code>/r 1d20+5</code>, <code>/r 2d6+3 # Dano da espada</code> (o que vem depois do <code>#</code> é o nome da rolagem), <code>/r 4d6kh3</code> (rola 4 e fica com os 3 maiores).</li>
+    <li>Na 📜 Ficha completa, clicando no número.</li>
+  </ul>
+  <h3>💬 Conversar</h3>
+  <p>O que você escreve no chat do mapa vai para o canal da mesa no Discord, e vice-versa. No Discord, o que um jogador escreve no canal vira a fala do personagem (com o retrato). Para falar fora do personagem, comece com <code>(</code>, <code>//</code> ou <code>ooc</code>.</p>
+  <h3>Outras coisas da mesa</h3>
+  <div class="grade">
+    <div class="card"><b>📝 Anotações</b><br><i>🔒 Minhas</i>: só você vê. <i>👥 Do grupo</i>: todo mundo da mesa lê e escreve. Salva sozinho enquanto você digita.</div>
+    <div class="card"><b>💰 Grupo</b><br>O ouro e o inventário do grupo, que todos veem e mexem.</div>
+    <div class="card"><b>📖 Livro de regras</b><br>O livro do jogador dentro do mapa, com busca, marcadores e "📖 Livro p. N" no chat. Atalho <kbd>L</kbd>.</div>
+    <div class="card"><b>📜 Diário</b><br>Uma linha por sessão encerrada, com o resumo do mestre e o registro do chat.</div>
+    <div class="card"><b>🏕️ Descansar</b><br>Cura natural do 3.5: recupera PV, magias e os usos por dia (Fúria, expulsar...).</div>
+    <div class="card"><b>🎶 Pedir música</b><br>Sugira uma música ao mestre, que decide se toca.</div>
+    <div class="card"><b>📍 Apontar, 😀 Reagir, 📐 Régua e Área</b><br>Mostre um lugar no mapa, reaja com um emoji, meça distâncias (em metros, 1,5 m por casa) e marque áreas de magia.</div>
+  </div>
+</section>
+
+<section class="pagina" id="combate">
+  <h2>Combate</h2>
+  <ol class="passos">
+    <li><b>O mestre inicia o combate.</b> A iniciativa de todos é rolada e aparece no topo do mapa; a peça da vez ganha um anel dourado.</li>
+    <li><b>Na sua vez, escolha o alvo</b>: clique na peça do inimigo.</li>
+    <li><b>Ataque.</b> Abra a 📜 Ficha completa e clique em <b>⚔️ Atacar</b>, ou use o painel da peça. Escolha a arma e marque o que vale: <i>ataque total</i>, <i>flanqueando (+2)</i>, <i>investida</i>, <i>alvo desprevenido</i>, <i>ataque de toque</i>, <i>minha arma vence a RD</i>, <i>Ataque Poderoso</i> ou um bônus extra.</li>
+    <li><b>A plataforma resolve</b>: rola contra a CA do alvo, confirma o decisivo, multiplica o dano (sem o dano extra), aplica a redução de dano e tira os PV. Tudo aparece no chat.</li>
+  </ol>
+  <h3>Efeitos e condições</h3>
+  <p>Fúria, Bênção, Força do Touro, Abalado, Caído, Atordoado… Põe-se pela 📜 Ficha completa (<i>+ Efeito ou condição</i>, com rodadas) ou, no caso das condições, pelo painel da peça. Os efeitos <b>mudam os números de verdade</b> (ataque, CA, resistências, atributos), aparecem como ícones em cima da peça e acabam sozinhos quando as rodadas terminam. A Fúria acaba e deixa o bárbaro fatigado.</p>
+  <div class="dica">🐻 <b>Licantropos e forma selvagem:</b> na 📜 Ficha completa, em <i>Efeito personalizado ou nova forma</i>, escreva algo como <code>For +4, Con +4, CA +2</code> e <b>🐻 Guardar como forma</b>. A forma vira um botão para ligar e desligar.</div>
+  <h3>PV e morte</h3>
+  <p>Com 0 PV o personagem fica incapacitado; de −1 a −9 está morrendo (perde 1 PV por rodada até estabilizar); com −10 morre.</p>
+</section>
+
+<section class="pagina" id="magias">
+  <h2>Magias</h2>
+  <ul>
+    <li>A janela <span class="ic">✨</span> <b>Magias</b> mostra as magias por dia de cada nível, com as adicionais do seu atributo.</li>
+    <li><b>Clérigo, druida, paladino e ranger</b> preparam do catálogo inteiro da classe; o clérigo tem as magias de domínio.</li>
+    <li><b>Mago</b> prepara do grimório. <b>Bardo e feiticeiro</b> conjuram as conhecidas sem preparar.</li>
+    <li>Ao <b>conjurar</b>, o espaço é gasto e o chat mostra o resumo, a CD e a página do livro. O descanso recupera tudo.</li>
+  </ul>
+</section>
+
+<section class="pagina" id="mestre">
+  <h2>Para o mestre</h2>
+  <h3>Montar a mesa (no Discord)</h3>
+  <table>
+    <tr><th>Comando</th><th>Para quê</th></tr>
+    <tr><td><code>/campanha criar</code></td><td>Cria a campanha e escolhe o sistema (D&amp;D 3.5 ou Daggerheart).</td></tr>
+    <tr><td><code>/campanha adicionar</code></td><td>Põe um jogador na campanha (cada um cria a ficha pelo mapa).</td></tr>
+    <tr><td><code>/campanha canal</code> · <code>mestre</code> · <code>ver</code></td><td>Liga um canal de texto, passa a mesa a outro mestre ou mostra quem está.</td></tr>
+    <tr><td><code>/sessao marcar</code></td><td>Marca a próxima sessão e cria o evento no Discord.</td></tr>
+    <tr><td><code>/sessao iniciar</code></td><td>Abre a sessão: canal e call da mesa, e o mapa no privado de cada jogador.</td></tr>
+    <tr><td><code>/sessao finalizar</code></td><td>Encerra: resumo no canal de resumos e no diário.</td></tr>
+    <tr><td><code>/sessao mapa</code></td><td>O seu link do mapa (também para os jogadores).</td></tr>
+  </table>
+  <h3>Preparar o mapa</h3>
+  <ul>
+    <li><b>🗺️ Mesa → Importar mapa</b> (PNG, JPG, WEBP ou GIF; os grandes são reduzidos). Ajuste o <b>tamanho da casa</b> para a grade bater com a do desenho.</li>
+    <li><b>🎬 Cenas e névoa</b>: várias cenas (taverna, masmorra…) trocadas com um clique. Com a névoa ligada, revele e cubra pelas ferramentas da direita; a <i>visão dos personagens</i> revela sozinha em volta deles.</li>
+    <li><b>🧱 Elementos e desenhos</b>: imagens soltas (portas, móveis, fogueiras) e desenhos que ficam no mapa. Podem entrar escondidos.</li>
+    <li><b>📋 Roteiro</b>: monte a sessão antes. Cada passo troca a cena, toca a música e mostra o handout com um clique.</li>
+  </ul>
+  <h3>Monstros e encontros</h3>
+  <ul>
+    <li><b>📚 Bestiário e encontros</b>: cerca de 200 monstros do Livro dos Monstros e do SRD, com filtros por ND e tipo. <b>📍 No mapa</b> coloca o monstro e <b>+ Biblioteca</b> guarda para depois. A aba <i>Encontro</i> soma o Nível de Encontro e sugere grupos para o nível da mesa.</li>
+    <li><b>👹 NPCs e inimigos</b>: a biblioteca da campanha. Cada cópia no mapa ganha número e vida própria (Goblin, Goblin 2…).</li>
+  </ul>
+  <h3>Conduzir o combate</h3>
+  <ul>
+    <li><b>⚔️ Iniciar combate</b> na gaveta 🗺️ Mesa; <kbd>N</kbd> passa a vez. A iniciativa de uma peça pode ser mudada à mão no painel dela.</li>
+    <li><b>Atacar como um NPC</b>: escolha o NPC em <i>atacar como</i> no painel e o alvo no mapa.</li>
+    <li><b>Condições</b>: no painel de qualquer peça, monstros também. <b>Vida dos inimigos</b> escolhe o que os jogadores veem (só o estado ou os números).</li>
+    <li><b>Falar como</b> um NPC no chat: escolha no seletor <i>Falar como</i>, embaixo do chat.</li>
+  </ul>
+  <h3>Clima e imersão</h3>
+  <div class="grade">
+    <div class="card"><b>🎵 Música</b><br>Trilhas por ambiente (taverna, combate, floresta…) ou qualquer link; toca na call pelos bardos.</div>
+    <div class="card"><b>✨ Efeitos de tela e sons</b><br>Tremor, relâmpago, chuva, neve… e sons prontos (trovão, porta, espada) ou os seus.</div>
+    <div class="card"><b>🖼️ Handouts</b><br>Mostra uma imagem na tela de todos: carta, mapa do tesouro, retrato do vilão.</div>
+    <div class="card"><b>⏳ Relógios</b><br>Contadores de progresso (os guardas chegam em 6). Clique para avançar, botão direito para voltar; podem ser secretos.</div>
+    <div class="card"><b>🎭 Cortina e 📢 Olhem aqui!</b><br>A cortina esconde o mapa enquanto você arruma; <i>Olhem aqui!</i> leva a tela de todos até um ponto.</div>
+    <div class="card"><b>🎲 Rolagem escondida</b><br>Marque <i>Escondida</i> ao lado dos dados, ou use <code>/gr</code>: só você vê o resultado, e pode revelar depois.</div>
+  </div>
+</section>
+
+<section class="pagina" id="atalhos">
+  <h2>Atalhos de teclado</h2>
+  <table>
+    <tr><th>Tecla</th><th>O que faz</th></tr>
+    <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> ou setas</td><td>Move a sua peça uma casa</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Vai para o chat</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Enquadra o mapa na tela</td></tr>
+    <tr><td><kbd>G</kbd></td><td>Liga e desliga a grade</td></tr>
+    <tr><td><kbd>R</kbd></td><td>Régua</td></tr>
+    <tr><td><kbd>P</kbd></td><td>Mostra ou esconde o painel do chat</td></tr>
+    <tr><td><kbd>L</kbd></td><td>Abre o livro de regras (dentro dele: <kbd>←</kbd> <kbd>→</kbd> viram a página, <kbd>F</kbd> tela cheia)</td></tr>
+    <tr><td><kbd>N</kbd></td><td>Mestre: passa a vez no combate</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Fecha janelas e solta a ferramenta</td></tr>
+    <tr><td><kbd>Delete</kbd></td><td>Mestre: apaga o elemento ou as peças selecionadas</td></tr>
+  </table>
+</section>
+
+<section class="pagina" id="problemas">
+  <h2>Problemas comuns</h2>
+  <table>
+    <tr><th>Aconteceu</th><th>Faça</th></tr>
+    <tr><td>"Esse link venceu"</td><td>Peça outro com <code>/sessao mapa</code>. O link é pessoal: não passe para ninguém.</td></tr>
+    <tr><td>"Mesa fechada"</td><td>O mestre ainda não te pôs na campanha: <code>/campanha adicionar</code>.</td></tr>
+    <tr><td>O mapa está em branco</td><td>O mestre ainda não importou o mapa, ou a cortina está fechada. Espere ele abrir.</td></tr>
+    <tr><td>A ficha diz um número diferente do papel</td><td>Veja o relatório da importação ou os <i>Ajustes</i> no passo <i>Quem é</i>, e combine com o mestre.</td></tr>
+    <tr><td>Não consigo salvar a ficha</td><td>O aviso vermelho diz o motivo: pontos de perícia ou talentos demais, atributos incompletos, sem nome ou sem classe.</td></tr>
+    <tr><td>A música não toca</td><td>Ela toca na call do Discord, não no navegador. Entre na call da mesa.</td></tr>
+    <tr><td>Algo travou</td><td>Recarregue a página (<kbd>F5</kbd>). Nada se perde: fica tudo salvo no servidor.</td></tr>
+  </table>
+</section>
+
+<footer>Mesa da Taverna · bom jogo! 🎲</footer>
+</main>
+<script>
+  // Destaca no topo a parte da página que está à vista.
+  const links = [...document.querySelectorAll('header nav a')];
+  const obs = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('ativo', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-40% 0px -55% 0px' });
+  document.querySelectorAll('section.pagina').forEach((s) => obs.observe(s));
+</script>
+</body>
+</html>
