@@ -239,10 +239,10 @@ function abrirDescanso() {
 }
 function descansoDnd() {
   const p = minhaPeca(), f = p && p.ficha, n = Math.max(1, Number(f && f.nivel) || 1), box = $('desc-opcoes'); box.textContent = '';
-  if (f) box.append(el('div', 'mudo', `PV agora: ${f.pv_atual} de ${f.pv_max}`));
+  if (f) box.append(el('div', 'mudo desc-pv', `❤️ PV agora: ${f.pv_atual} de ${f.pv_max} · as duas opções também recuperam as magias e os usos por dia (Fúria, expulsar…) e tiram a fadiga.`));
   for (const [tipo, nome, dica] of [['noite', '🌙 Noite de descanso', `8 horas de sono: +${n} PV`], ['dia', '🛏️ Dia inteiro de repouso', `Um dia e uma noite sem esforço: +${2 * n} PV`]]) {
-    const b = el('button', 'btn'); b.type = 'button';
-    b.append(el('b', '', nome), document.createElement('br'), el('small', '', dica));
+    const b = el('button', 'btn desc-btn'); b.type = 'button';
+    b.append(el('b', '', nome), el('small', '', dica));
     b.onclick = () => post('descanso', { tipo }).then((r) => { $('modal-descanso').hidden = true; aviso(r.texto, 'ok', 6000); }).catch((e) => aviso(e.message, 'erro'));
     box.append(b);
   }
@@ -506,9 +506,9 @@ function desenharBestiarioDnd(box) {
     return;
   }
   const pjs = Math.max(1, Number($('enc-pjs').value) || 4), nivel = Math.max(1, Number($('enc-nivel').value) || 1);
-  const alvo = nivel + 2 * Math.log2(pjs / 4), ne = neDosMonstros(encontro), dif = ne - alvo;
+  const alvo = Math.max(0.5, nivel + 2 * Math.log2(pjs / 4)), ne = neDosMonstros(encontro), dif = ne - alvo;
   const rotulo = !encontro.length ? '' : dif < -1 ? 'Fácil' : dif <= 0.5 ? 'Desafiador' : dif <= 2.5 ? 'Difícil' : dif <= 4.5 ? 'Muito difícil' : 'Mortal';
-  box.append(el('div', 'orcamento' + (dif > 2.5 && encontro.length ? ' estourou' : ''), `⚔️ NE ${ne} para um grupo de ${pjs} no nível ${nivel} (NE ${Math.round(alvo * 2) / 2})` + (rotulo ? ' · ' + rotulo : '')));
+  box.append(el('div', 'orcamento' + (dif > 2.5 && encontro.length ? ' estourou' : ''), `⚔️ Encontro: NE ${ne} · desafio justo para ${pjs} PJ${pjs === 1 ? "" : "s"} de nível ${nivel}: NE ${alvo < 1 ? "1/2" : Math.round(alvo * 2) / 2}` + (rotulo ? ' · ' + rotulo : '')));
   if (!encontro.length) box.append(el('div', 'mudo', 'Clique em 🎲 Sugerir, ou use + Encontro na aba Bestiário. NE igual ao nível do grupo é um desafio justo; dois monstros de ND x somam NE x+2.'));
   encontro.forEach((a, i) => box.append(cartaoMonstro(a, i)));
   $('enc-colocar').disabled = !encontro.length;

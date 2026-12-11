@@ -783,3 +783,6 @@
   .relatorio-pdf ul { margin: 4px 0; padding-left: 18px; } .relatorio-pdf ul.avisos li { color: #8a3b12; }
   .guia-topo .trocar + .trocar { margin-left: 0; }
   a.ferr { text-decoration: none; }
+  .opcoes-desc .desc-pv { grid-column: 1 / -1; }
+  .opcoes-desc .desc-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; }
+  .opcoes-desc .desc-btn b { font-size: 15px; } .opcoes-desc .desc-btn small { font-weight: 400; opacity: .85; }
