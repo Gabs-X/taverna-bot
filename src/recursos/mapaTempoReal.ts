@@ -34,6 +34,12 @@ export function registrarOuvinte(campanhaId: number, req: IncomingMessage, res: 
 }
 
 export const campanhasAbertas = () => [...ouvintes.keys()];
+
+// Quem está com o mapa aberto agora: tempo real ligado, ou pedindo o estado (o plano B do pulso) há pouco.
+const vistos = new Map<string, number>();
+export const marcarVisto = (campanhaId: number, userId: string) => vistos.set(`${campanhaId}:${userId}`, Date.now());
+export const estaNoMapa = (campanhaId: number, userId: string) =>
+  [...(ouvintes.get(campanhaId) ?? [])].some((o) => o.userId === userId) || Date.now() - (vistos.get(`${campanhaId}:${userId}`) ?? 0) < 20_000;
 export const quantosOuvindo = (campanhaId: number) => ouvintes.get(campanhaId)?.size ?? 0;
 
 /** Mudou o estado (ou o chat): invalida o cache e avisa as telas. `soPara` restringe a uma pessoa (o mestre). */
@@ -77,6 +83,7 @@ export const ultimoSeq = () => seqEfeito;
 
 /** Estado da pessoa em JSON: do cache se nada mudou desde a última montagem. */
 export async function estadoEmCache(campanhaId: number, userId: string, montar: () => Promise<unknown>) {
+  marcarVisto(campanhaId, userId);
   const versao = versaoCache.get(campanhaId) ?? 0;
   let doMapa = cache.get(campanhaId);
   if (!doMapa || doMapa.versao !== versao) { doMapa = { versao, porPessoa: new Map() }; cache.set(campanhaId, doMapa); }

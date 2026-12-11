@@ -16,7 +16,7 @@ import {
   PASTA_LIVROS, PORTA, salvarImagem, segredo, SEGURO, servirCarta, servirImagem, servirLivro, servirZipMine, temImagensDeCartas,
 } from './mapaArquivos.ts';
 export { faixaPedida, mapaPublico } from './mapaArquivos.ts';
-import { avisar as avisarTelas, campanhasAbertas, efeitosDesde, encerrarCampanha, estadoEmCache, invalidar, pulso as pulsoDa, registrarOuvinte, responderJson, transmitir, ultimoSeq } from './mapaTempoReal.ts';
+import { avisar as avisarTelas, campanhasAbertas, efeitosDesde, encerrarCampanha, estadoEmCache, invalidar, pulso as pulsoDa, registrarOuvinte, responderJson, transmitir, ultimoSeq, estaNoMapa } from './mapaTempoReal.ts';
 import { CLIMAS, EFEITOS_TELA, SONS_PRONTOS, tipoAudio, validarDesenho } from '../lib/mesa.ts';
 import { montarPagina } from '../lib/paginaMapa.ts';
 import { CARTA, CARTAS, CLASSES, DOMINIOS, ESTAGIOS, dominiosTocados, limites, lugarAoEscolher, motivoParaNaoEscolher, moverCarta, type CartaDoPersonagem } from '../lib/cartasDH.ts';
@@ -512,6 +512,30 @@ async function personaDe(c: Campanha, userId: string, pecaId: number | null | un
 }
 
 type Fala = { userId: string; pecaId: number | null | undefined; autor: string; tipo: LinhaChat['tipo']; texto: string; resultado: ResultadoLinha | null };
+
+/** D&D: passa para o próximo da iniciativa (os efeitos de quem começa o turno perdem uma rodada). */
+async function avancarTurnoDnd(c: Campanha, userId: string, souMestre: boolean) {
+  const m = mapaDe(c.id);
+  const pecas = pecasDaCena(c, m).filter((q) => q.iniciativa !== null);
+  const { vez, rodada } = proximoTurno(ordenarIniciativa(pecas).map((p) => p.id), m.vez, m.rodada);
+  db.prepare('UPDATE mapas SET vez = ?, rodada = ? WHERE campanha_id = ?').run(vez, rodada, c.id);
+  if (vez) await comecarTurno(combateDe(c, userId, souMestre), vez);
+}
+
+/** Chegou a vez de um jogador que está sem o mapa aberto: chama ele no canal da mesa (uma vez por turno). */
+const vezAvisada = new Map<number, string>();
+async function avisarVezNoDiscord(c: Campanha) {
+  const m = mapaDe(c.id);
+  if (!m.combate || !m.vez || !c.canal_id) return;
+  const p = db.prepare('SELECT id, nome, user_id FROM mapa_pecas WHERE id = ? AND campanha_id = ?').get(m.vez, c.id) as { id: number; nome: string; user_id: string | null } | undefined;
+  const chave = `${m.rodada}:${m.vez}`;
+  if (!p?.user_id || vezAvisada.get(c.id) === chave || estaNoMapa(c.id, p.user_id)) return;
+  vezAvisada.set(c.id, chave);
+  const canal = await discord?.channels.fetch(c.canal_id).catch(() => null);
+  if (!canal?.isTextBased() || !('send' in canal)) return;
+  await canal.send({ content: `⚔️ <@${p.user_id}>, é a vez de **${p.nome}** (rodada ${m.rodada})! Abra o mapa com \`/sessao mapa\` para jogar.`, allowedMentions: { users: [p.user_id] } })
+    .catch((e: Error) => console.error('[mapa] aviso de vez:', e.message));
+}
 
 /** Manda ao canal do Discord ligado à campanha (se houver) o que foi dito no chat do mapa. */
 async function espelharNoDiscord(c: Campanha, f: Fala, revelada = false) {
@@ -1415,6 +1439,17 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { ok: true, em: Date.now() });
   }
 
+  if (acao === 'combate/passar') {
+    const m = mapaDe(c.id);
+    if (!m.combate || c.sistema !== 'dnd') return json(res, 400, { erro: 'Não há combate de D&D em andamento.' });
+    const daVez = m.vez ? (db.prepare('SELECT user_id FROM mapa_pecas WHERE id = ? AND campanha_id = ?').get(m.vez, c.id) as { user_id: string | null } | undefined) : undefined;
+    if (!souMestre && daVez?.user_id !== userId) return json(res, 403, { erro: 'Não é a sua vez.' });
+    await avancarTurnoDnd(c, userId, souMestre);
+    avisar(c.id, 'estado');
+    void avisarVezNoDiscord(c);
+    return json(res, 200, { ok: true });
+  }
+
   // Daqui para baixo, só o mestre da campanha.
   if (!souMestre) return json(res, 403, { erro: 'Só o mestre faz isso.' });
 
@@ -1468,6 +1503,7 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     }
     gravarChat(c, userId, await autorDe(c, userId), 'msg', texto.slice(0, LIMITE_TEXTO), null, false);
     avisar(c.id, 'estado');
+    void avisarVezNoDiscord(c);
     return json(res, 200, { ok: true });
   }
 
@@ -1479,13 +1515,10 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
       db.prepare('UPDATE mapa_pecas SET agiu = 0 WHERE campanha_id = ?').run(c.id);
       db.prepare('UPDATE mapas SET rodada = rodada + 1, vez = NULL WHERE campanha_id = ?').run(c.id);
     } else {
-      const pecas = pecasDaCena(c, m).filter((q) => q.iniciativa !== null);
-      const { vez, rodada } = proximoTurno(ordenarIniciativa(pecas).map((p) => p.id), m.vez, m.rodada);
-      db.prepare('UPDATE mapas SET vez = ?, rodada = ? WHERE campanha_id = ?').run(vez, rodada, c.id);
-      // D&D 3.5: os efeitos de quem começa o turno perdem uma rodada.
-      if (vez) await comecarTurno(combateDe(c, userId, souMestre), vez);
+      await avancarTurnoDnd(c, userId, souMestre);
     }
     avisar(c.id, 'estado');
+    void avisarVezNoDiscord(c);
     return json(res, 200, { ok: true });
   }
 
@@ -1497,6 +1530,7 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     if (c.sistema === 'dh') db.prepare('UPDATE mapa_pecas SET agiu = 1 WHERE id = ?').run(p.id);
     else await comecarTurno(combateDe(c, userId, souMestre), p.id);
     avisar(c.id, 'estado');
+    void avisarVezNoDiscord(c);
     return json(res, 200, { ok: true });
   }
 
