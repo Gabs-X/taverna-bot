@@ -295,12 +295,14 @@ function pendenciasDnd(g) {
 }
 
 /** D&D abre a ficha guiada; quem já tinha ficha feita à mão continua no formulário (para não perder nada). */
+let subindoDnd = false; // abrindo pelo ⬆️ Subir de nível: sem importar PDF por cima
 async function abrirFichaGuiadaDnd(subir) {
   const p = minhaPeca(); if (!p) return;
   if (p.ficha && !p.ficha.guia && !subir) return abrirFichaLivre();
   try { await carregarRegrasDnd(); } catch { return; }
   guiaDnd = novoGuiaDnd(p);
   if (subir) guiaDnd.nivel = Math.min(20, Number(p.ficha.nivel) + 1);
+  subindoDnd = !!subir;
   if (p.ficha && CONJURADORES_DND.includes(guiaDnd.classe)) {
     try { guiaDnd.conhecidas = (await pegar('magias/de/' + estado.voce.id)).linhas.filter((l) => l.tipo === 'conhecida').map((l) => l.magia); } catch { guiaDnd.conhecidas = []; }
   }
@@ -325,6 +327,7 @@ function desenharGuiaDnd() {
   const imp = el('label', 'trocar importar', '📄 Importar ficha em PDF'); imp.title = 'A planilha de personagem oficial, preenchida no computador';
   const arq = el('input'); arq.type = 'file'; arq.accept = 'application/pdf,.pdf'; arq.hidden = true; arq.onchange = () => { importarFichaPdf(arq.files[0]).catch((e) => aviso(String(e.message || e), 'erro')); arq.value = ''; };
   imp.append(arq);
+  if (subindoDnd) imp.hidden = true;
   topo.append(imp, livre); caixa.append(topo);
   relatorioImportacao(caixa);
   const lista = passosDnd(g); passoDnd = Math.min(passoDnd, lista.length - 1);
