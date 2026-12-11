@@ -39,6 +39,7 @@ async function carregarAgora() {
   }
   if (!ajustou) ajustar();
   if (primeira) montarBarra();
+  $('painel-geradores').hidden = !(estado.voce.mestre && estado.campanha.sistema === 'dnd');
   painel(); desenhar();
   conferirVez(); // chegou a minha vez no combate?
   conferirTeste(); // o mestre pediu um teste?

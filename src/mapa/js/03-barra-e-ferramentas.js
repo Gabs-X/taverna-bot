@@ -22,6 +22,7 @@ const DOCK = [
   { k: 'relogios', ico: '⏳', nome: 'Relógios de progresso', secs: ['painel-relogios'] },
   { k: 'roteiro', ico: '📋', nome: 'Roteiro da sessão', secs: ['painel-roteiro'] },
   { k: 'bestiario', ico: '📚', nome: 'Bestiário e encontros', acao: () => abrirBestiario(), ver: () => !!estado.temBestiario },
+  { k: 'geradores', ico: '🎲', nome: 'Geradores: NPC, taverna, tesouro, encontro', secs: ['painel-geradores'] },
 ];
 let gavetaAberta = null;
 (function montarDock() {

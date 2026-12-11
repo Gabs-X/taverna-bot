@@ -127,6 +127,26 @@ export function sugerirEncontroDnd(lista: MonstroDnd[], nivelMedio: number, pjs:
   return { escolhidos, ne: ne(), alvo: Math.round(alvo * 2) / 2, dificuldade: dificuldadeDoEncontro(ne(), alvo) };
 }
 
+// Onde cada criatura costuma aparecer (pelo nome e pela categoria). O bestiário não traz o ambiente, então é uma
+// aproximação: serve para sortear encontros com cara de lugar. Sem bastante opção no terreno, vale a lista toda.
+export const TERRENOS_DND: Record<string, { nome: string; nomes: RegExp; categorias: string[] }> = {
+  floresta: { nome: '🌲 Floresta', nomes: /lobo|worg|urso|aranha|leopardo|goblin|bugbear|gnoll|ankheg|fera desloc|druida|ent\b|treant|dr[íi]ade|pixie|fada|javali|orc|ettercap|centauro|elfo/i, categorias: ['Animal', 'Fada', 'Planta', 'Inseto'] },
+  montanha: { nome: '⛰️ Montanha e colinas', nomes: /gigante|ogro|orc|an[ãa]o|harpia|grifo|wyvern|mant[íi]cora|ettin|minotauro|troll|hobgoblin|worg|urso|basilisco|drag[ãa]o|roca|hipogrifo|cabra/i, categorias: ['Gigante', 'Dragão'] },
+  pantano: { nome: '🐊 Pântano e rio', nomes: /lagarto|crocodilo|sapo|r[ãa] |troll|hidra|cobra|serpente|zumbi|bruxa|sanguessuga|limo|lodo|ghoul|carni[çc]al|sahuagin|kobold|mosquito|naga/i, categorias: ['Limo'] },
+  masmorra: { nome: '🕯️ Masmorra e cavernas', nomes: /kobold|goblin|rato|esqueleto|zumbi|cubo|gosma|limo|ferrugem|aranha|minotauro|ogro mago|medusa|sombra|apari[çc][ãa]o|vamp|basilisco|troglodita|drow|beholder|otyugh|carni[çc]al|mímico|m[íi]mico|cultista/i, categorias: ['Morto-vivo', 'Aberração', 'Limo'] },
+  cripta: { nome: '⚰️ Cripta e cemitério', nomes: /esqueleto|zumbi|carni[çc]al|ghoul|sombra|apari[çc][ãa]o|vamp|m[úu]mia|fantasma|espectro|lich|cultista|rato/i, categorias: ['Morto-vivo'] },
+  estrada: { nome: '🛤️ Estrada e cidade', nomes: /bandido|guarda|cultista|ladr[ãa]o|rato|lobo|orc|gnoll|hobgoblin|ogro|mercen|assassino|nobre|cão|c[ãa]o|worg|bugbear|goblin/i, categorias: ['NPC', 'Humanoide'] },
+  deserto: { nome: '🏜️ Deserto e planície', nomes: /escorpi|gnoll|lagarto|chacal|hiena|m[úu]mia|centauro|ankheg|verme|lamia|esfinge|basilisco|leão|le[ãa]o|grifo|wyvern|cobra|orc/i, categorias: [] },
+};
+
+/** Só as criaturas do terreno (com folga: menos de 4, vale a lista toda). */
+export function filtrarPorTerreno(lista: MonstroDnd[], terreno?: string) {
+  const t = terreno ? TERRENOS_DND[terreno] : undefined;
+  if (!t) return lista;
+  const daqui = lista.filter((a) => t.nomes.test(a.nome) || t.categorias.includes(String(a.categoria)));
+  return daqui.length >= 4 ? daqui : lista;
+}
+
 /** Texto para as notas da biblioteca do mestre. */
 export function notasDoMonstro(a: MonstroDnd) {
   return [

@@ -89,3 +89,11 @@ test('Livro dos Monstros lido do PDF: nomes e dados de vida corrigidos, números
   assert.equal(lich.ataqueTexto, 'à distãncia');
   assert.equal(lista.filter((a) => a.nome === 'Goblin').length, 1);
 });
+
+test('filtrarPorTerreno: só as criaturas do lugar, ou a lista toda quando há poucas', async () => {
+  const { filtrarPorTerreno, BESTIARIO_DND } = await import('./bestiarioDnd.ts');
+  const cripta = filtrarPorTerreno(BESTIARIO_DND, 'cripta');
+  assert.ok(cripta.length >= 4 && cripta.length < BESTIARIO_DND.length);
+  assert.ok(cripta.every((a) => a.categoria === 'Morto-vivo' || /esqueleto|zumbi|carni|sombra|apari|vamp|cultista|rato/i.test(a.nome)));
+  assert.equal(filtrarPorTerreno(BESTIARIO_DND, 'nao-existe').length, BESTIARIO_DND.length);
+});

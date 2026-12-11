@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
 import { ehAmbiente, type ComandoMusica } from '../lib/ambientes.ts';
 import { type Adversario, notasDoAdversario, sugerirEncontro, CUSTO_TIPO, pontosDeBatalha, custoDe } from '../lib/bestiario.ts';
-import { BESTIARIO_DND, casasDoTamanho, juntarBestiarioDnd, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, type MonstroDnd } from '../lib/bestiarioDnd.ts';
+import { BESTIARIO_DND, casasDoTamanho, juntarBestiarioDnd, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, filtrarPorTerreno, type MonstroDnd } from '../lib/bestiarioDnd.ts';
 import { rolar } from '../lib/dados.ts';
 import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
 import { type Criatura } from '../lib/fichaMapa.ts';
@@ -493,8 +493,8 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     const nivel = Math.max(1, Math.min(20, Math.round(Number(b.nivel) || 1)));
     if (acao === 'bestiario/encontro') {
       const ajuste = b.maisDificil ? 1 : b.maisFacil ? -1 : 0;
-      const s = sugerirEncontroDnd(bestiarioDnd(), nivel, pjs, ajuste);
-      return ok({ ids: s.escolhidos.map((a) => a.id), ne: s.ne, alvo: s.alvo, dificuldade: s.dificuldade, pjs, nivel });
+      const s = sugerirEncontroDnd(filtrarPorTerreno(bestiarioDnd(), typeof b.terreno === 'string' ? b.terreno : undefined), nivel, pjs, ajuste);
+      return ok({ ids: s.escolhidos.map((a) => a.id), nomes: s.escolhidos.map((a) => a.nome), ne: s.ne, alvo: s.alvo, dificuldade: s.dificuldade, pjs, nivel });
     }
     if (acao === 'bestiario/pontos') {
       const ne = nivelDeEncontro(monstrosDe(b.ids).map((a) => a.nd)), alvo = neDoGrupo(nivel, pjs);

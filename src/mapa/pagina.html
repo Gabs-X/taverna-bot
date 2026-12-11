@@ -307,6 +307,20 @@
       <div class="linha"><textarea id="rot-notas" rows="2" maxlength="1000" placeholder="Notas (só você vê)" style="width:100%;box-sizing:border-box"></textarea></div>
       <div class="linha"><button id="rot-salvar" class="btn sec">+ Passo</button><button id="rot-cancelar" class="btn sec" hidden>Cancelar</button></div>
     </section>
+    <section id="painel-geradores" hidden>
+      <h2>Geradores</h2>
+      <div class="rotulo-sec">🎭 Nome de NPC</div>
+      <div class="linha"><select id="ger-raca"><option value="qualquer">Qualquer raça</option><option value="humano">Humano</option><option value="anao">Anão</option><option value="elfo">Elfo</option><option value="halfling">Halfling</option><option value="gnomo">Gnomo</option><option value="meioorc">Meio-orc</option></select>
+        <select id="ger-sexo" style="width:110px;flex:none"><option value="qualquer">Qualquer</option><option value="m">Homem</option><option value="f">Mulher</option></select></div>
+      <div class="linha"><select id="ger-npc-qtd" style="width:70px;flex:none"><option>1</option><option>3</option><option>5</option></select><button id="ger-npc" class="btn">🎲 Gerar NPC</button><button id="ger-taverna" class="btn sec">🍺 Taverna</button></div>
+      <div class="rotulo-sec">🪙 Tesouro por ND</div>
+      <div class="linha"><span class="mudo">ND</span><input id="ger-nd" type="number" min="1" max="20" value="1" style="width:64px;flex:none"><button id="ger-tesouro" class="btn">🎲 Gerar tesouro</button></div>
+      <div class="rotulo-sec">⚔️ Encontro aleatório</div>
+      <div class="linha"><select id="ger-terreno"><option value="">🎲 Qualquer lugar</option><option value="floresta">🌲 Floresta</option><option value="montanha">⛰️ Montanha e colinas</option><option value="pantano">🐊 Pântano e rio</option><option value="masmorra">🕯️ Masmorra e cavernas</option><option value="cripta">⚰️ Cripta e cemitério</option><option value="estrada">🛤️ Estrada e cidade</option><option value="deserto">🏜️ Deserto e planície</option></select><button id="ger-encontro" class="btn">🎲 Sortear</button></div>
+      <div class="linha"><button id="ger-por" class="btn sec" hidden>📍 Pôr o último encontro no mapa</button></div>
+      <small class="mudo">O encontro usa o nível médio e a quantidade de jogadores no mapa.</small>
+      <div id="ger-saida"></div>
+    </section>
     <section id="painel-personagens">
       <h2>Personagens</h2>
       <div id="lista"></div>
