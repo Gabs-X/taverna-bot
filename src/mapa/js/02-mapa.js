@@ -292,6 +292,8 @@ function pintar() {
   ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1 / cam.z; ctx.strokeRect(-1.5 / cam.z, -1.5 / cam.z, largura + 3 / cam.z, altura + 3 / cam.z);
 
   const px = 1 / cam.z;
+  // Arrastando uma peça: o caminho com as casas contadas fica no chão, embaixo das peças.
+  if (arrasto && arrasto.peca && arrasto.origem) pintarCaminho(arrasto, px, grade);
   // As maiores primeiro, para as pequenas ficarem por cima.
   for (const p of [...estado.pecas].sort((a, b) => (b.tamanho || 1) - (a.tamanho || 1))) {
     const r = grade * 0.42 * (p.tamanho || 1);
@@ -499,7 +501,7 @@ cv.addEventListener('pointerdown', (e) => {
   }
   if (p) {
     selecionada = p.id; painel();
-    if (p.podeMover) arrasto = { peca: p, dx: p.x - pt.x, dy: p.y - pt.y };
+    if (p.podeMover) arrasto = { peca: p, dx: p.x - pt.x, dy: p.y - pt.y, origem: { x: p.x, y: p.y } };
   } else arrasto = { mapa: true, sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
   cv.classList.add('arrastando'); esconderDica(); desenhar();
 });
