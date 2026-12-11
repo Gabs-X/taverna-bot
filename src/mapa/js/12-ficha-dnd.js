@@ -90,7 +90,7 @@ function novoGuiaDnd(p) {
     rolados: s.rolados || [],
     aumentos: s.aumentos || {},
     armadura: s.armadura || null, escudo: s.escudo || 'nenhum',
-    extras: Object.assign({ pv: 0, ca: 0, iniAprimorada: false }, s.extras || {}),
+    extras: Object.assign({ pv: 0, ca: 0, res: 0, fort: 0, ref: 0, von: 0, ini: 0, pericias: 0, talentos: 0, iniAprimorada: false }, s.extras || {}),
     nome: (f && f.nome) || '', nivel: (f && f.nivel) || 1,
     pericias: Object.fromEntries(String((f && f.pericias) || '').split(',').filter(Boolean).map((i) => { const [id, n] = i.split(':'); return [id, Number(n) || 0]; })),
     dominios: Array.isArray(s.dominios) ? s.dominios.slice(0, 2) : [],
@@ -147,7 +147,8 @@ function calcularDnd(g, ef) {
   const n = Math.max(1, Math.min(20, Number(g.nivel) || 1)), r = RACAS_DND[g.raca], cl = CLASSES_DND[g.classe];
   const arm = ARMADURAS_DND[g.armadura || 'nenhuma'], esc = ESCUDOS_DND[g.escudo || 'nenhum'];
   const atr = {}, atrSemEfeito = {};
-  for (const a of ATRIBUTOS_DND) { atrSemEfeito[a] = (Number(g.base[a]) || 0) + ((r && r.aj[a]) || 0) + (Number(g.aumentos[a]) || 0); atr[a] = atrSemEfeito[a] + (Number(ef[a]) || 0); }
+  const prontos = g.metodo === 'valores'; // valores da ficha de papel: já com raça, aumentos e itens
+  for (const a of ATRIBUTOS_DND) { atrSemEfeito[a] = prontos ? Number(g.base[a]) || 0 : (Number(g.base[a]) || 0) + ((r && r.aj[a]) || 0) + (Number(g.aumentos[a]) || 0); atr[a] = atrSemEfeito[a] + (Number(ef[a]) || 0); }
   const md = (a) => modDnd(atr[a] || 10);
   const pequeno = r && r.tam === 'Pequeno';
   const monge = g.classe === 'monge' && (g.armadura || 'nenhuma') === 'nenhuma' && (g.escudo || 'nenhum') === 'nenhum';
@@ -212,17 +213,18 @@ function calcularDnd(g, ef) {
   // Qualquer um pode lutar desarmado (1d3 não letal): fica por último, para quem não tem arma ou perdeu a dele.
   else if (!armas.some((x) => x.arma === 'desarmado')) armas.push({ arma: 'desarmado', bonus: 0, obra: false, nome: '' });
   const ataques = bba === null ? [] : armas.map((x) => ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef })).filter(Boolean);
-  const res = Number(ef.resistencias) || 0;
+  const res = (Number(ef.resistencias) || 0) + (Number(g.extras.res) || 0);
+  const exR = (k) => Number(g.extras[k]) || 0;
 
   return {
     nivel: n, atr, ca, caToque, caSurpresa, partesCA, pv_max: pv, pvEfeito, bba,
-    fort: cl ? resBase(cl.boas.includes('fort'), n) + halfling + 2 * Math.min(1, temTalento(g, 'fortitude-maior')) + graca + res + (Number(ef.fort) || 0) : null,
-    ref: cl ? resBase(cl.boas.includes('ref'), n) + halfling + 2 * Math.min(1, temTalento(g, 'reflexos-rapidos')) + graca + res + (Number(ef.ref) || 0) : null,
-    von: cl ? resBase(cl.boas.includes('von'), n) + halfling + 2 * Math.min(1, temTalento(g, 'vontade-de-ferro')) + graca + res + (Number(ef.von) || 0) : null,
-    ini_extra: 4 * Math.min(1, temTalento(g, 'iniciativa-aprimorada')),
+    fort: cl ? resBase(cl.boas.includes('fort'), n) + halfling + 2 * Math.min(1, temTalento(g, 'fortitude-maior')) + graca + res + exR('fort') + (Number(ef.fort) || 0) : null,
+    ref: cl ? resBase(cl.boas.includes('ref'), n) + halfling + 2 * Math.min(1, temTalento(g, 'reflexos-rapidos')) + graca + res + exR('ref') + (Number(ef.ref) || 0) : null,
+    von: cl ? resBase(cl.boas.includes('von'), n) + halfling + 2 * Math.min(1, temTalento(g, 'vontade-de-ferro')) + graca + res + exR('von') + (Number(ef.von) || 0) : null,
+    ini_extra: 4 * Math.min(1, temTalento(g, 'iniciativa-aprimorada')) + (Number(g.extras.ini) || 0),
     agarrar: bba === null ? null : bba + md('forca') + (pequeno ? -4 : 0) + 4 * Math.min(1, temTalento(g, 'agarrar-aprimorado')),
-    pericias: cl ? porNivel * 4 + porNivel * (n - 1) : null, periciasTotais: pericias,
-    talentos: 1 + Math.floor(n / 3) + (g.raca === 'humano' ? 1 : 0) + (g.classe === 'guerreiro' ? 1 + Math.floor(n / 2) : 0) + (g.classe === 'mago' ? Math.floor(n / 5) : 0) + (g.classe === 'monge' ? (n >= 6 ? 3 : n >= 2 ? 2 : 1) : 0),
+    pericias: cl ? porNivel * 4 + porNivel * (n - 1) + (Number(g.extras.pericias) || 0) : null, periciasTotais: pericias,
+    talentos: 1 + Math.floor(n / 3) + (g.raca === 'humano' ? 1 : 0) + (g.classe === 'guerreiro' ? 1 + Math.floor(n / 2) : 0) + (g.classe === 'mago' ? Math.floor(n / 5) : 0) + (g.classe === 'monge' ? (n >= 6 ? 3 : n >= 2 ? 2 : 1) : 0) + (Number(g.extras.talentos) || 0),
     aumentos: Math.floor(n / 4), pequeno, monge, habilidades, ataques,
     peso, limites, carga, penalidade, falha: armX.falha + escX.falha, desloc,
     xpProximo: n < 20 ? xpDoNivel(n + 1) : null,
@@ -247,7 +249,8 @@ function ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef }) {
   const foco = Math.min(1, temTalento(g, 'foco-em-arma', a.id)) + Math.min(1, temTalento(g, 'foco-em-arma-maior', a.id));
   const atqEfeitos = (Number(ef.ataque) || 0) + (Number(perto ? ef.ataqueCorpo : ef.ataqueDist) || 0);
   // Ataque natural secundário: −5 no ataque e metade da Força no dano.
-  const atq = bba + atrAtq + (pequeno ? 1 : 0) + (magia || (x.obra ? 1 : 0)) + foco + (sabe ? 0 : -4) + (halfling && arremesso ? 1 : 0) + atqEfeitos + (natural && x.secundaria ? -5 : 0);
+  const ajAtq = Number(x.atqExtra) || 0, ajDano = Number(x.danoExtra) || 0; // regra da casa, item, talento de outro livro
+  const atq = ajAtq + bba + atrAtq + (pequeno ? 1 : 0) + (magia || (x.obra ? 1 : 0)) + foco + (sabe ? 0 : -4) + (halfling && arremesso ? 1 : 0) + atqEfeitos + (natural && x.secundaria ? -5 : 0);
   // Ataques extras: +6/+1, +11/+6/+1... (armas naturais atacam uma vez cada no ataque total).
   const seq = [atq]; if (!natural) for (let b = bba - 5; b > 0 && seq.length < 4; b -= 5) seq.push(atq - (bba - b));
   let dado = (pequeno ? a.danoP : a.danoM).split('/')[0];
@@ -257,7 +260,7 @@ function ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef }) {
   if (natural) danoMod = x.secundaria ? Math.floor(forca / 2) : forca;
   else if (perto || arremesso) danoMod = duasMaos(a) && forca > 0 ? Math.floor(forca * 1.5) : forca;
   else if (a.uso === 'arco') danoMod = Math.min(0, forca);
-  danoMod += magia + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma', a.id)) + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma-maior', a.id)) + (Number(ef.dano) || 0);
+  danoMod += ajDano + magia + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma', a.id)) + 2 * Math.min(1, temTalento(g, 'especializacao-em-arma-maior', a.id)) + (Number(ef.dano) || 0);
   const decisivo = temTalento(g, 'sucesso-decisivo-aprimorado', a.id) ? dobrarAmeaca(a.decisivo) : a.decisivo;
   return {
     id: a.id, nome: (x.nome || a.nome) + (magia ? ` +${magia}` : x.obra ? ' (obra-prima)' : ''), base: a, atq, sequencia: seq.map(sinal).join('/'), seqNumeros: seq,
@@ -272,6 +275,7 @@ function dobrarAmeaca(d) {
 }
 function pontosGastos(g) { return ATRIBUTOS_DND.reduce((t, a) => t + (CUSTO_PONTOS[g.base[a]] ?? 0), 0); }
 function atributosOk(g) {
+  if (g.metodo === 'valores') return ATRIBUTOS_DND.every((a) => Number(g.base[a]) >= 1 && Number(g.base[a]) <= 50);
   if (g.metodo === 'pontos') return ATRIBUTOS_DND.every((a) => CUSTO_PONTOS[g.base[a]] !== undefined) && pontosGastos(g) <= g.orcamento;
   const valores = g.metodo === 'matriz' ? MATRIZ_PADRAO : g.rolados;
   if (valores.length !== 6) return false;
@@ -282,7 +286,7 @@ function atributosOk(g) {
 function pendenciasDnd(g) {
   const c = calcularDnd(g), aum = Object.values(g.aumentos).reduce((t, v) => t + (Number(v) || 0), 0);
   const lista = [['Raça', !!g.raca], ['Classe', !!g.classe], ['Atributos', atributosOk(g) && (g.metodo !== 'pontos' || pontosGastos(g) > 0)], ['Armadura e escudo', !!g.armadura], ['Nome', !!String(g.nome).trim()]];
-  if (c.aumentos) lista.push([`${c.aumentos} aumento${c.aumentos > 1 ? 's' : ''} de atributo`, aum === c.aumentos]);
+  if (c.aumentos && g.metodo !== 'valores') lista.push([`${c.aumentos} aumento${c.aumentos > 1 ? 's' : ''} de atributo`, aum === c.aumentos]);
   if (c.pericias !== null) { const gastos = custoPericias(g); lista.push([`Perícias (${gastos} de ${c.pericias} pontos)`, gastos <= c.pericias && gastos >= c.pericias - 1]); }
   if (g.classe) lista.push([`Talentos (${g.talentos.length} de ${c.talentos})`, g.talentos.length === c.talentos]);
   if (g.classe === 'clerigo') lista.push(['2 domínios', g.dominios.length === 2]);
@@ -317,7 +321,12 @@ function desenharGuiaDnd() {
   caixa.textContent = '';
   const topo = el('div', 'guia-topo');
   const livre = el('button', 'trocar', '✍️ Prefiro preencher tudo à mão (multiclasse, raças de outros livros)'); livre.type = 'button'; livre.onclick = usarFormularioLivre;
-  topo.append(livre); caixa.append(topo);
+  // Importar a planilha oficial preenchida (PDF com campos de formulário).
+  const imp = el('label', 'trocar importar', '📄 Importar ficha em PDF'); imp.title = 'A planilha de personagem oficial, preenchida no computador';
+  const arq = el('input'); arq.type = 'file'; arq.accept = 'application/pdf,.pdf'; arq.hidden = true; arq.onchange = () => { importarFichaPdf(arq.files[0]).catch((e) => aviso(String(e.message || e), 'erro')); arq.value = ''; };
+  imp.append(arq);
+  topo.append(imp, livre); caixa.append(topo);
+  relatorioImportacao(caixa);
   const lista = passosDnd(g); passoDnd = Math.min(passoDnd, lista.length - 1);
   const okDe = (prefixo) => pend.filter(([n]) => n.startsWith(prefixo)).every(([, ok]) => ok);
   const temMoedas = Object.values(g.moedas || {}).some((v) => Number(v) > 0);
@@ -403,14 +412,23 @@ function passoAtributosDnd(p, calc) {
   const g = guiaDnd;
   tituloPasso(p, 'Defina os atributos', 'Escolha como o mestre quer: compra de pontos, matriz padrão ou rolagem (4d6 tirando o menor, rolada pelo servidor e mostrada no chat). Os ajustes de raça entram sozinhos.');
   const metodos = el('div', 'bolsa');
-  for (const [k, n] of [['pontos', '🧮 Compra de pontos'], ['matriz', '📋 Matriz padrão'], ['rolagem', '🎲 Rolagem']]) {
+  for (const [k, n] of [['pontos', '🧮 Compra de pontos'], ['matriz', '📋 Matriz padrão'], ['rolagem', '🎲 Rolagem'], ['valores', '✍️ Já tenho os valores']]) {
     const b = el('button', 'btn ' + (g.metodo === k ? '' : 'sec'), n); b.type = 'button';
-    b.onclick = () => { if (g.metodo === k) return; g.metodo = k; g.base = k === 'pontos' ? Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, 8])) : {}; desenharGuiaDnd(); };
+    b.onclick = () => { if (g.metodo === k) return; g.base = k === 'pontos' ? Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, 8])) : k === 'valores' ? Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, calc.atr[a] || 10])) : {}; g.metodo = k; desenharGuiaDnd(); };
     metodos.append(b);
   }
   p.append(metodos);
   const grade = el('div', 'tracos-guia');
-  if (g.metodo === 'pontos') {
+  if (g.metodo === 'valores') {
+    p.append(el('p', 'ajuda', 'Digite os valores finais da sua ficha de papel, já com a raça, os aumentos de nível e os itens (ex.: Força 20). Use isto para personagens que já existem.'));
+    for (const a of ATRIBUTOS_DND) {
+      const c = el('div', 'traco-g'), v = Number(g.base[a]) || 10;
+      const topo = el('div', 'nome'); topo.append(el('span', '', NOMES[a]), el('span', 'final', sinal(modDnd(v))));
+      const i = el('input'); i.type = 'number'; i.min = 1; i.max = 50; i.value = String(v);
+      i.onchange = () => { g.base[a] = Math.max(1, Math.min(50, Math.round(Number(i.value)) || 10)); desenharGuiaDnd(); };
+      c.append(topo, el('small', '', DESC_ATRIBUTO[a]), i); grade.append(c);
+    }
+  } else if (g.metodo === 'pontos') {
     const gastos = pontosGastos(g), linha = el('div', 'bolsa');
     linha.append(el('small', '', 'Pontos:'), el('span', 'v' + (gastos > g.orcamento ? ' usado' : ''), `${gastos} / ${g.orcamento}`));
     const orc = el('select'); orc.style.width = 'auto';
@@ -466,7 +484,7 @@ function passoAtributosDnd(p, calc) {
   }
   p.append(grade);
   const r = g.raca && RACAS_DND[g.raca];
-  if (r && Object.keys(r.aj).length) p.append(el('p', 'ajuda', `Ajustes de ${r.nome} já somados: ` + Object.entries(r.aj).map(([a, v]) => `${sinal(v)} ${NOMES[a]}`).join(', ') + '.'));
+  if (r && Object.keys(r.aj).length && g.metodo !== 'valores') p.append(el('p', 'ajuda', `Ajustes de ${r.nome} já somados: ` + Object.entries(r.aj).map(([a, v]) => `${sinal(v)} ${NOMES[a]}`).join(', ') + '.'));
 }
 
 function passoEquipDnd(p, calc) {
@@ -612,7 +630,7 @@ function passoNomeDnd(p, calc) {
   }
   p.append(el('div', 'rotulo-sec', 'Ajustes'));
   const aj = el('div', 'avancos');
-  for (const [k, r, min, max] of [['pv', 'PV a mais ou a menos', -200, 200], ['ca', 'CA extra (itens, talentos)', -10, 20]]) {
+  for (const [k, r, min, max] of [['pv', 'PV a mais ou a menos', -200, 200], ['ca', 'CA extra (itens, talentos)', -10, 20], ['res', 'Resistências: todas (manto de resistência)', -10, 20], ['fort', 'Só Fortitude', -10, 20], ['ref', 'Só Reflexos', -10, 20], ['von', 'Só Vontade', -10, 20], ['ini', 'Iniciativa extra', -10, 20], ['pericias', 'Pontos de perícia extras (licantropia, regra da casa)', -50, 200], ['talentos', 'Talentos extras (raça, regra da casa)', -5, 20]]) {
     const c = el('div', 'contador'), n = Number(g.extras[k]) || 0, m = el('button', '', '−'), s = el('button', '', '+'); m.type = s.type = 'button';
     m.onclick = () => { g.extras[k] = Math.max(min, n - 1); desenharGuiaDnd(); }; s.onclick = () => { g.extras[k] = Math.min(max, n + 1); desenharGuiaDnd(); };
     c.append(el('span', '', r), el('span'), m, el('b', '', sinal(n)), s); aj.append(c);

@@ -26,7 +26,10 @@ function armasDoGuia(p, calc) {
     const ex = el('input'); ex.type = 'text'; ex.maxLength = 30; ex.placeholder = 'dano extra (1d6 fogo)'; ex.value = x.extra || ''; ex.style.width = '130px';
     ex.title = 'Dano a mais de propriedade mágica (Flamejante: 1d6 fogo). Não multiplica no crítico.';
     ex.onchange = () => { x.extra = ex.value.trim(); desenharGuiaDnd(); };
-    const tirar = el('button', 'btn sec', '✕'); tirar.type = 'button'; tirar.onclick = () => { g.armas.splice(i, 1); desenharGuiaDnd(); };
+    // Ajuste fino (regra da casa, item, talento de outro livro): soma no ataque e no dano dessa arma.
+    const aj = (campo, dica) => { const n = el('input'); n.type = 'number'; n.min = -20; n.max = 30; n.value = String(Number(x[campo]) || 0); n.title = dica; n.className = 'aj-arma'; n.onchange = () => { x[campo] = Math.max(-20, Math.min(30, Math.round(Number(n.value)) || 0)); desenharGuiaDnd(); }; return n; };
+    const ajs = el('span', 'ajs-arma'); ajs.append(el('small', '', 'atq'), aj('atqExtra', 'Ajuste no ataque desta arma (regra da casa, item, talento de outro livro)'), el('small', '', 'dano'), aj('danoExtra', 'Ajuste no dano desta arma'));
+    const tirar = el('button', 'btn sec', '✕'); tirar.type = 'button'; linha.append(ajs); tirar.onclick = () => { g.armas.splice(i, 1); desenharGuiaDnd(); };
     linha.append(ex, tirar); p.append(linha);
   });
   if (g.armas.length >= 10) return;

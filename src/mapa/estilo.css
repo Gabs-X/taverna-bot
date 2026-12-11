@@ -775,3 +775,10 @@
 
   #nova-cena, #salvar-grade { white-space: nowrap; flex: none; }
   .rotulo-campo { font-size: 12px; color: var(--mudo); margin: 2px 0 4px; }
+  .ajs-arma { display: inline-flex; align-items: center; gap: 3px; } .ajs-arma small { font-size: 11px; color: var(--mudo); } .aj-arma { width: 52px !important; padding: 3px 5px !important; flex: none; }
+  .guia-topo { display: flex; justify-content: flex-end; gap: 14px; flex-wrap: wrap; }
+  .trocar.importar { cursor: pointer; font-weight: 700; }
+  .relatorio-pdf { border: 1px solid #b08c55; border-radius: 10px; background: rgba(255, 246, 220, .9); padding: 8px 12px; margin: 6px 0 10px; font-size: 13px; }
+  .relatorio-pdf .cab { display: flex; justify-content: space-between; align-items: center; } .relatorio-pdf .cab b { font-family: var(--fonte-titulo); color: #4a2a0c; }
+  .relatorio-pdf ul { margin: 4px 0; padding-left: 18px; } .relatorio-pdf ul.avisos li { color: #8a3b12; }
+  .guia-topo .trocar + .trocar { margin-left: 0; }
