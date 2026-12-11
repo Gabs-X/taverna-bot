@@ -209,6 +209,8 @@ function calcularDnd(g, ef) {
   // Ataques de cada arma (e o desarmado do monge).
   const armas = [...(g.armas || [])];
   if (g.classe === 'monge' && !armas.some((x) => x.arma === 'desarmado')) armas.unshift({ arma: 'desarmado', bonus: 0, obra: false, nome: '' });
+  // Qualquer um pode lutar desarmado (1d3 não letal): fica por último, para quem não tem arma ou perdeu a dele.
+  else if (!armas.some((x) => x.arma === 'desarmado')) armas.push({ arma: 'desarmado', bonus: 0, obra: false, nome: '' });
   const ataques = bba === null ? [] : armas.map((x) => ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef })).filter(Boolean);
   const res = Number(ef.resistencias) || 0;
 
@@ -279,7 +281,7 @@ function atributosOk(g) {
 }
 function pendenciasDnd(g) {
   const c = calcularDnd(g), aum = Object.values(g.aumentos).reduce((t, v) => t + (Number(v) || 0), 0);
-  const lista = [['Raça', !!g.raca], ['Classe', !!g.classe], ['Atributos', atributosOk(g)], ['Armadura e escudo', !!g.armadura], ['Nome', !!String(g.nome).trim()]];
+  const lista = [['Raça', !!g.raca], ['Classe', !!g.classe], ['Atributos', atributosOk(g) && (g.metodo !== 'pontos' || pontosGastos(g) > 0)], ['Armadura e escudo', !!g.armadura], ['Nome', !!String(g.nome).trim()]];
   if (c.aumentos) lista.push([`${c.aumentos} aumento${c.aumentos > 1 ? 's' : ''} de atributo`, aum === c.aumentos]);
   if (c.pericias !== null) { const gastos = custoPericias(g); lista.push([`Perícias (${gastos} de ${c.pericias} pontos)`, gastos <= c.pericias && gastos >= c.pericias - 1]); }
   if (g.classe) lista.push([`Talentos (${g.talentos.length} de ${c.talentos})`, g.talentos.length === c.talentos]);
@@ -318,7 +320,9 @@ function desenharGuiaDnd() {
   topo.append(livre); caixa.append(topo);
   const lista = passosDnd(g); passoDnd = Math.min(passoDnd, lista.length - 1);
   const okDe = (prefixo) => pend.filter(([n]) => n.startsWith(prefixo)).every(([, ok]) => ok);
-  const feitoK = { raca: pend[0][1], classe: pend[1][1], atributos: pend[2][1], equipamento: pend[3][1], pericias: okDe('Perícias'), talentos: okDe('Talentos'), itens: true, magias: okDe('2 domínios') && okDe('Grimório') && okDe('Faltam') && okDe('Magias conhecidas'), nome: pend[4][1] && okDe('aumento') };
+  const temMoedas = Object.values(g.moedas || {}).some((v) => Number(v) > 0);
+  // Só marca ✓ o que a pessoa já mexeu: compra de pontos com tudo em 8 ainda não está feita.
+  const feitoK = { raca: pend[0][1], classe: pend[1][1], atributos: pend[2][1] && (g.metodo !== 'pontos' || pontosGastos(g) > 0), equipamento: pend[3][1], pericias: !!g.classe && okDe('Perícias') && (calc.pericias === 0 || custoPericias(g) > 0), talentos: !!g.classe && okDe('Talentos'), itens: g.itens.length > 0 || temMoedas, magias: okDe('2 domínios') && okDe('Grimório') && okDe('Faltam') && okDe('Magias conhecidas'), nome: pend[4][1] && okDe('aumento') };
   const passos = el('div', 'passos');
   lista.forEach((ps, i) => {
     const b = el('button', (i === passoDnd ? 'atual ' : '') + (feitoK[ps.k] ? 'feito' : '')); b.type = 'button';
@@ -353,7 +357,7 @@ function resumoDnd(calc, pend) {
   for (const a of ATRIBUTOS_DND) { const c = el('div', 'cx'), v = calc.atr[a]; c.append(el('b', '', v ? `${v} (${sinal(modDnd(v))})` : '—'), el('small', '', NOMES[a])); at.append(c); }
   r.append(at);
   if (calc.semProficiencia) r.append(el('div', 'arma-resumo', '⚠️ A classe não sabe usar essa armadura ou escudo: penalidade nos ataques.'));
-  for (const a of calc.ataques) { const l = el('div', 'arma-resumo'); l.append(el('b', '', a.nome), document.createTextNode(` ${a.sequencia} · ${a.dano} · ${a.decisivo}${a.sabe ? '' : ' · sem proficiência (−4)'}`)); r.append(l); }
+  for (const a of calc.ataques.filter((x) => x.id !== 'desarmado' || g.classe === 'monge')) { const l = el('div', 'arma-resumo'); l.append(el('b', '', a.nome), document.createTextNode(` ${a.sequencia} · ${a.dano} · ${a.decisivo}${a.sabe ? '' : ' · sem proficiência (−4)'}`)); r.append(l); }
   const falta = el('ul', 'falta');
   for (const [n, ok] of pend) falta.append(el('li', ok ? 'ok' : 'nao', n));
   r.append(falta);

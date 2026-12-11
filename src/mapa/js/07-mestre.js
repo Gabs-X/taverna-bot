@@ -182,7 +182,21 @@ function cardCombate(p) {
   }
   // Condições: quem pode mudar vê todas para ligar e desligar; os outros veem só as ativas.
   const conds = $('conds'); conds.textContent = '';
-  for (const [k, rotulo] of Object.entries(CONDICOES)) {
+  if (!dh) {
+    // D&D 3.5: as condições do Livro do Jogador, como efeitos (mudam os números da ficha e do ataque).
+    if (!regrasDnd) carregarRegrasDnd().then(() => painel()).catch(() => {});
+    const ativos = efeitosDaPeca(p.id);
+    for (const e of ((regrasDnd && regrasDnd.efeitos) || []).filter((x) => x.tipo === 'condicao')) {
+      const ativo = ativos.find((x) => x.efeito === e.id), rotulo = e.icone + ' ' + e.nome;
+      const dica = [textoMods(e.mods), e.nota].filter(Boolean).join(' · ');
+      if (podeEditar) {
+        const bt = el('button', ativo ? 'on' : '', rotulo); bt.title = dica;
+        bt.onclick = () => (ativo ? post('efeito/tirar', { id: ativo.id }) : post('efeito/novo', { peca: p.id, efeito: e.id, rodadas: null })).catch(() => {});
+        conds.append(bt);
+      } else if (ativo) { const sp = el('span', '', rotulo); sp.title = dica; conds.append(sp); }
+    }
+  }
+  else for (const [k, rotulo] of Object.entries(CONDICOES)) {
     const ativa = (p.condicoes || []).includes(k);
     if (podeEditar) { const b = el('button', ativa ? 'on' : '', rotulo); b.onclick = () => post('peca/condicao', { peca: p.id, condicao: k, ligar: !ativa }).catch(() => {}); conds.append(b); }
     else if (ativa) conds.append(el('span', '', rotulo));

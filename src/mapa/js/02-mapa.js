@@ -329,8 +329,10 @@ function pintar() {
       ctx.lineWidth = 3 * px; ctx.strokeStyle = '#f5c451'; ctx.stroke(); ctx.restore();
     }
     // Condições: os ícones em cima da peça.
-    if (p.condicoes && p.condicoes.length) {
-      const fsC = Math.max(11 * px, r * 0.42), icones = p.condicoes.map((c) => (CONDICOES[c] || '?').split(' ')[0]).join('');
+    // No D&D, os efeitos (Fúria, Abalado, Bênção...) também aparecem.
+    const listaIcones = [...new Set([...(p.condicoes || []).map((c) => (CONDICOES[c] || '?').split(' ')[0]), ...(estado.campanha.sistema === 'dnd' ? efeitosDaPeca(p.id).map((e) => e.icone) : [])])].slice(0, 6);
+    if (listaIcones.length) {
+      const fsC = Math.max(11 * px, r * 0.42), icones = listaIcones.join('');
       ctx.font = `${fsC}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       const wC = ctx.measureText(icones).width + fsC * 0.6;
       rodada(ctx, p.x - wC / 2, p.y - r - fsC * 1.45, wC, fsC * 1.3, fsC * 0.65); ctx.fillStyle = 'rgba(30,18,9,.85)'; ctx.fill(); ctx.lineWidth = 1 * px; ctx.strokeStyle = 'rgba(217,164,65,.6)'; ctx.stroke();
