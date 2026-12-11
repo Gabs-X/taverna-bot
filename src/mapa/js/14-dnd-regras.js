@@ -95,9 +95,15 @@ const PROF_ARMAS = {
   mago: ['clava', 'adaga', 'besta-pesada', 'besta-leve', 'bordao'],
 };
 const PROF_RACA = { elfo: ['espada-longa', 'sabre', 'arco-longo', 'arco-longo-composto', 'arco-curto', 'arco-curto-composto'], anao: ['machado-de-guerra-anao', 'urgrosh-anao'], gnomo: ['martelo-gnomo-com-gancho'] };
+/**
+ * Regra da casa: armas e armaduras não dão penalidade nenhuma. Sem o −4 da arma sem proficiência; armadura e escudo
+ * não limitam a Destreza na CA, não tiram das perícias, não dão falha arcana, não reduzem o deslocamento e não
+ * pesam na carga (só os itens da mochila pesam). Para voltar à regra do livro, troque para false.
+ */
+const SEM_PENALIDADE_EQUIP = true;
 /** O personagem sabe usar a arma? (classe, raça e os talentos Usar Arma Comum / Exótica.) */
 function sabeUsarArma(g, a) {
-  if (a.id === 'desarmado') return true;
+  if (SEM_PENALIDADE_EQUIP || a.id === 'desarmado') return true;
   const lista = PROF_ARMAS[g.classe] || '';
   const itens = Array.isArray(lista) ? lista : lista.split(' ');
   if (itens.includes(a.id) || itens.includes(a.grupo) || (itens.includes('simples') && SIMPLES.includes(a.id))) return true;

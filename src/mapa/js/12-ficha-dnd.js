@@ -159,13 +159,13 @@ function calcularDnd(g, ef) {
   const armX = ARMADURA_EXTRA[g.armadura || 'nenhuma'] || ARMADURA_EXTRA.nenhuma, escX = ESCUDO_EXTRA[g.escudo || 'nenhum'] || ESCUDO_EXTRA.nenhum;
   const pesoArmas = (g.armas || []).reduce((t, x) => t + ((ARMA_DND.get(x.arma) || {}).peso || 0), 0);
   const pesoItens = (g.itens || []).reduce((t, i) => t + (Number(i.qtd) || 0) * (Number(i.peso) || 0), 0);
-  const peso = Math.round((armX.peso + escX.peso + pesoArmas + pesoItens) * 10) / 10;
+  const peso = Math.round(((SEM_PENALIDADE_EQUIP ? 0 : armX.peso + escX.peso + pesoArmas) + pesoItens) * 10) / 10;
   const limites = limitesDeCarga(atr.forca || 10, pequeno);
   const carga = peso <= limites[0] ? 'leve' : peso <= limites[1] ? 'media' : peso <= limites[2] ? 'pesada' : 'acima';
   const cargaDes = carga === 'media' ? 3 : carga === 'leve' ? 99 : 1, cargaPen = carga === 'media' ? -3 : carga === 'leve' ? 0 : -6;
   // Atordoado, cego, desprevenido...: perde o bônus de Destreza (a penalidade fica).
-  const desNaCA = Math.min(md('destreza'), arm.maxDes, cargaDes, ef.perdeDes ? 0 : 99);
-  const penalidade = Math.min(armX.pen + escX.pen, cargaPen);
+  const desNaCA = Math.min(md('destreza'), SEM_PENALIDADE_EQUIP ? 99 : arm.maxDes, cargaDes, ef.perdeDes ? 0 : 99);
+  const penalidade = Math.min(SEM_PENALIDADE_EQUIP ? 0 : armX.pen + escX.pen, cargaPen);
 
   // Classe de Armadura, com as partes (tabela 8-6).
   const partesCA = {
@@ -187,7 +187,7 @@ function calcularDnd(g, ef) {
 
   // Deslocamento: armadura média/pesada ou carga média/pesada reduzem (anão não); bárbaro e monge somam.
   const base = parseFloat(String(r ? r.desl : '9').replace(',', '.')) || 9;
-  const lento = (arm.tipo === 'media' || arm.tipo === 'pesada' || carga !== 'leve') && g.raca !== 'anao';
+  const lento = ((!SEM_PENALIDADE_EQUIP && (arm.tipo === 'media' || arm.tipo === 'pesada')) || carga !== 'leve') && g.raca !== 'anao';
   let desloc = lento ? (base >= 9 ? 6 : 4.5) : base;
   if (g.classe === 'barbaro' && arm.tipo !== 'pesada' && carga !== 'pesada' && carga !== 'acima') desloc += 3;
   if (monge && carga === 'leve') desloc += 3 * Math.floor(n / 3);
@@ -226,10 +226,10 @@ function calcularDnd(g, ef) {
     pericias: cl ? porNivel * 4 + porNivel * (n - 1) + (Number(g.extras.pericias) || 0) : null, periciasTotais: pericias,
     talentos: 1 + Math.floor(n / 3) + (g.raca === 'humano' ? 1 : 0) + (g.classe === 'guerreiro' ? 1 + Math.floor(n / 2) : 0) + (g.classe === 'mago' ? Math.floor(n / 5) : 0) + (g.classe === 'monge' ? (n >= 6 ? 3 : n >= 2 ? 2 : 1) : 0) + (Number(g.extras.talentos) || 0),
     aumentos: Math.floor(n / 4), pequeno, monge, habilidades, ataques,
-    peso, limites, carga, penalidade, falha: armX.falha + escX.falha, desloc,
+    peso, limites, carga, penalidade, falha: SEM_PENALIDADE_EQUIP ? 0 : armX.falha + escX.falha, desloc,
     xpProximo: n < 20 ? xpDoNivel(n + 1) : null,
     idiomasBonus: Math.max(0, md('inteligencia')),
-    semProficiencia: !!cl && ((arm.tipo && !cl.arm.includes(arm.tipo)) || ((g.escudo || 'nenhum') !== 'nenhum' && (!cl.esc || (g.escudo === 'torre' && g.classe !== 'guerreiro')))),
+    semProficiencia: !SEM_PENALIDADE_EQUIP && !!cl && ((arm.tipo && !cl.arm.includes(arm.tipo)) || ((g.escudo || 'nenhum') !== 'nenhum' && (!cl.esc || (g.escudo === 'torre' && g.classe !== 'guerreiro')))),
   };
 }
 /** Bônus de ataque (com os ataques extras do bônus base alto), dano e decisivo de uma arma. */
@@ -500,17 +500,17 @@ function passoAtributosDnd(p, calc) {
 
 function passoEquipDnd(p, calc) {
   const g = guiaDnd, cl = CLASSES_DND[g.classe];
-  tituloPasso(p, 'Armadura e escudo', 'A armadura soma na CA, mas limita o bônus de Destreza. Armaduras que a sua classe não sabe usar aparecem marcadas.');
+  tituloPasso(p, 'Armadura e escudo', SEM_PENALIDADE_EQUIP ? 'A armadura e o escudo somam na CA. Regra da mesa: nenhuma penalidade de armadura (Destreza, perícias, deslocamento ou falha arcana) e qualquer classe usa qualquer uma.' : 'A armadura soma na CA, mas limita o bônus de Destreza. Armaduras que a sua classe não sabe usar aparecem marcadas.');
   const op = el('div', 'opcoes'), modDes = modDnd(calc.atr.destreza || 10);
   for (const [k, a] of Object.entries(ARMADURAS_DND)) {
-    const sabe = !a.tipo || !cl || cl.arm.includes(a.tipo);
+    const sabe = SEM_PENALIDADE_EQUIP || !a.tipo || !cl || cl.arm.includes(a.tipo);
     const b = el('button', 'opcao' + (g.armadura === k ? ' sel' : '') + (sabe ? '' : ' bloqueada')); b.type = 'button';
     b.append(el('b', '', a.nome), el('small', '', a.tipo ? NOME_TIPO_ARM[a.tipo] : g.classe === 'monge' ? 'O monge soma a Sabedoria na CA' : 'Só a Destreza'));
     const st = el('div'); st.style.marginTop = '6px';
-    for (const [n, v] of [['CA ', '+' + a.bonus], ['Des máx. ', a.maxDes === 99 ? '—' : '+' + a.maxDes]]) { const s = el('span', 'stat'); s.append(document.createTextNode(n), el('b', '', v)); st.append(s); }
+    for (const [n, v] of [['CA ', '+' + a.bonus], ...(SEM_PENALIDADE_EQUIP ? [] : [['Des máx. ', a.maxDes === 99 ? '—' : '+' + a.maxDes]])]) { const s = el('span', 'stat'); s.append(document.createTextNode(n), el('b', '', v)); st.append(s); }
     b.append(st);
     if (!sabe) b.append(el('small', 'motivo-op', 'Sem proficiência'));
-    else if (a.maxDes < modDes) b.append(el('small', '', `Corta ${modDes - a.maxDes} da sua Destreza na CA`));
+    else if (!SEM_PENALIDADE_EQUIP && a.maxDes < modDes) b.append(el('small', '', `Corta ${modDes - a.maxDes} da sua Destreza na CA`));
     b.onclick = () => { g.armadura = k; desenharGuiaDnd(); };
     op.append(b);
   }
@@ -518,7 +518,7 @@ function passoEquipDnd(p, calc) {
   p.append(el('div', 'rotulo-sec', 'Escudo'));
   const es = el('div', 'opcoes');
   for (const [k, e] of Object.entries(ESCUDOS_DND)) {
-    const sabe = k === 'nenhum' || !cl || (cl.esc && (k !== 'torre' || g.classe === 'guerreiro'));
+    const sabe = SEM_PENALIDADE_EQUIP || k === 'nenhum' || !cl || (cl.esc && (k !== 'torre' || g.classe === 'guerreiro'));
     const b = el('button', 'opcao' + (g.escudo === k ? ' sel' : '') + (sabe ? '' : ' bloqueada')); b.type = 'button';
     b.append(el('b', '', e.nome), el('small', '', e.bonus ? `+${e.bonus} na CA` : 'Mão livre'));
     if (!sabe) b.append(el('small', 'motivo-op', 'Sem proficiência'));

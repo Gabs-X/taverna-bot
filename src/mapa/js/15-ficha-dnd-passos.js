@@ -53,7 +53,7 @@ function armasDoGuia(p, calc) {
   }
   s.onchange = () => { if (s.value) { g.armas.push({ arma: s.value, bonus: 0, obra: false, nome: '', notas: '' }); desenharGuiaDnd(); } };
   p.append(s);
-  if (g.classe) p.append(el('p', 'ajuda', '⚠️ = sua classe não sabe usar (−4 no ataque). O talento Usar Arma Comum/Exótica resolve.'));
+  if (g.classe && !SEM_PENALIDADE_EQUIP) p.append(el('p', 'ajuda', '⚠️ = sua classe não sabe usar (−4 no ataque). O talento Usar Arma Comum/Exótica resolve.'));
 }
 
 // ---------- Talentos ----------
@@ -151,7 +151,7 @@ function escolherParaTalento(t, tipo) {
 
 function passoItensDnd(p, calc) {
   const g = guiaDnd;
-  tituloPasso(p, 'Itens e dinheiro', `O peso entra na carga (Força ${calc.atr.forca || 10}): até ${calc.limites[0]} kg é leve, até ${calc.limites[1]} kg média, até ${calc.limites[2]} kg pesada. Carga média e pesada reduzem o deslocamento, limitam a Destreza na CA e dão penalidade nas perícias.`);
+  tituloPasso(p, 'Itens e dinheiro', `${SEM_PENALIDADE_EQUIP ? "Armas e armadura não pesam (regra da mesa). " : ""}O peso entra na carga (Força ${calc.atr.forca || 10}): até ${calc.limites[0]} kg é leve, até ${calc.limites[1]} kg média, até ${calc.limites[2]} kg pesada. Carga média e pesada reduzem o deslocamento, limitam a Destreza na CA e dão penalidade nas perícias.`);
   // Moedas
   p.append(el('div', 'rotulo-sec', 'Moedas' + (g.classe && OURO_INICIAL[g.classe] ? ` · ouro inicial do ${CLASSES_DND[g.classe].nome.toLowerCase()}: ${OURO_INICIAL[g.classe]} PO` : '')));
   const mo = el('div', 'form-grade');
