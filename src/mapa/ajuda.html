@@ -68,6 +68,7 @@
 
 <section class="pagina" id="tela">
   <h2>A tela</h2>
+  <p>📱 <b>No celular</b> a página vira abas embaixo: <b>Mapa</b>, <b>Ficha</b>, <b>Dados</b> e <b>Chat</b>, uma de cada vez em tela cheia.</p>
   <div class="grade">
     <div class="card"><b>🗺️ Centro: o mapa</b><br>Arraste com o mouse para andar pelo mapa; a rodinha dá zoom. Sua peça é a que tem o seu retrato.</div>
     <div class="card"><b>⬅️ Barra de ícones (esquerda)</b><br>Abre as gavetas: personagem, ficha, magias, descanso, livro, grupo, anotações, personagens, diário e música. O mestre tem uma segunda parte só dele.</div>
@@ -106,6 +107,7 @@
   <h2>Jogando</h2>
   <h3>🚶 Mover a peça</h3>
   <p>Arraste a sua peça ou use <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> (ou as setas): uma casa por tecla.</p>
+  <p>Enquanto você arrasta, uma <b>linha conta as casas</b> pela regra do 3.5 (diagonais valem 1, 2, 1, 2…) e mostra os metros. Nada trava: passou do deslocamento da ficha, o trecho que sobrou fica <b style="color:#e0442e">vermelho</b> e aparece “movimento duplo”.</p>
   <h3>🎲 Rolar dados</h3>
   <ul>
     <li><b>⚡ Automática</b>: os botões <b>d4 … d100</b> embaixo do chat, com o <i>mod</i> ao lado. Clicou, rolou.</li>
@@ -131,10 +133,14 @@
   <h2>Combate</h2>
   <ol class="passos">
     <li><b>O mestre inicia o combate.</b> A iniciativa de todos é rolada e aparece no topo do mapa; a peça da vez ganha um anel dourado.</li>
-    <li><b>Na sua vez, escolha o alvo</b>: clique na peça do inimigo.</li>
+    <li><b>Na sua vez</b> toca um sino, a borda da tela brilha (o celular vibra) e aparece uma barrinha com <b>⚔️ Atacar</b>, <b>✨ Magia</b>, <b>🎯 Perícias</b> e <b>⏭️ Passar a vez</b>. Quem está sem o mapa aberto é chamado no canal da mesa. Escolha o alvo clicando na peça do inimigo.</li>
     <li><b>Ataque.</b> Abra a 📜 Ficha completa e clique em <b>⚔️ Atacar</b>, ou use o painel da peça. Escolha a arma e marque o que vale: <i>ataque total</i>, <i>flanqueando (+2)</i>, <i>investida</i>, <i>alvo desprevenido</i>, <i>ataque de toque</i>, <i>minha arma vence a RD</i>, <i>Ataque Poderoso</i> ou um bônus extra.</li>
     <li><b>A plataforma resolve</b>: rola contra a CA do alvo, confirma o decisivo, multiplica o dano (sem o dano extra), aplica a redução de dano e tira os PV. Tudo aparece no chat.</li>
   </ol>
+  <h3>⭐ Ataques favoritos</h3>
+  <p>No modal de ataque, monte a combinação de sempre (ex.: Machado + Ataque Poderoso −3 + 😡 Com Fúria) e clique em <b>⭐ Salvar como favorito</b>. Ela vira um botão no cartão 🧙 Meu personagem e na barra da sua vez: clique no alvo e no favorito. Se pedir Fúria, o personagem entra em Fúria antes e o ataque já sai com a Força nova. Botão direito apaga.</p>
+  <h3>🎯 Testes pedidos pelo mestre</h3>
+  <p>Quando o mestre pede um teste (“todos rolem Observar”), aparece um cartão com o seu bônus: <b>🎲 Rolar</b> rola na hora; <b>🤲 Na mão</b> põe o d20 na mão para você chacoalhar. A CD fica com o mestre.</p>
   <h3>Efeitos e condições</h3>
   <p>Fúria, Bênção, Força do Touro, Abalado, Caído, Atordoado… Põe-se pela 📜 Ficha completa (<i>+ Efeito ou condição</i>, com rodadas) ou, no caso das condições, pelo painel da peça. Os efeitos <b>mudam os números de verdade</b> (ataque, CA, resistências, atributos), aparecem como ícones em cima da peça e acabam sozinhos quando as rodadas terminam. A Fúria acaba e deixa o bárbaro fatigado.</p>
   <div class="dica">🐻 <b>Licantropos e forma selvagem:</b> na 📜 Ficha completa, em <i>Efeito personalizado ou nova forma</i>, escreva algo como <code>For +4, Con +4, CA +2</code> e <b>🐻 Guardar como forma</b>. A forma vira um botão para ligar e desligar.</div>
@@ -175,11 +181,13 @@
   <h3>Monstros e encontros</h3>
   <ul>
     <li><b>📚 Bestiário e encontros</b>: cerca de 200 monstros do Livro dos Monstros e do SRD, com filtros por ND e tipo. <b>📍 No mapa</b> coloca o monstro e <b>+ Biblioteca</b> guarda para depois. A aba <i>Encontro</i> soma o Nível de Encontro e sugere grupos para o nível da mesa.</li>
-    <li><b>👹 NPCs e inimigos</b>: a biblioteca da campanha. Cada cópia no mapa ganha número e vida própria (Goblin, Goblin 2…).</li>
+    <li><b>👹 NPCs e inimigos</b>: a biblioteca da campanha. Cada cópia no mapa ganha número e vida própria (Goblin, Goblin 2…). O <b>👥</b> põe um grupo de uma vez: os PV de cada um são rolados pelos Dados de Vida e o grupo age junto na iniciativa.</li>
+    <li><b>🎲 Geradores</b>: nome de NPC por raça, taverna, tesouro por ND (valor por encontro do Livro do Mestre) e encontro aleatório por terreno, com botão para pôr no mapa. 📋 copia, 💬 manda para o chat.</li>
   </ul>
   <h3>Conduzir o combate</h3>
   <ul>
-    <li><b>⚔️ Iniciar combate</b> na gaveta 🗺️ Mesa; <kbd>N</kbd> passa a vez. A iniciativa de uma peça pode ser mudada à mão no painel dela.</li>
+    <li><b>⚔️ Iniciar combate</b> na gaveta 🗺️ Mesa; <kbd>N</kbd> passa a vez (o jogador da vez também pode passar). A iniciativa de uma peça pode ser mudada à mão no painel dela.</li>
+    <li><b>🎯 Pedir teste</b> (gaveta 🗺️ Mesa): escolha a perícia, resistência ou atributo, a CD (escondida) e quem rola. Um placar mostra quem passou; <i>Encerrar</i> guarda o resumo no chat só para você.</li>
     <li><b>Atacar como um NPC</b>: escolha o NPC em <i>atacar como</i> no painel e o alvo no mapa.</li>
     <li><b>Condições</b>: no painel de qualquer peça, monstros também. <b>Vida dos inimigos</b> escolhe o que os jogadores veem (só o estado ou os números).</li>
     <li><b>Falar como</b> um NPC no chat: escolha no seletor <i>Falar como</i>, embaixo do chat.</li>
