@@ -536,3 +536,49 @@ test('efeitos ao vivo: desenho chega a todos, reação só com a própria peça 
   assert.equal(efeitos[1].peca, minha.id);
   assert.equal(efeitos[2].quem, M);
 });
+
+test('cenários: mapa importado entra no histórico, vai para a biblioteca, volta à mesa e o pronto é desenhado', async () => {
+  const M = '100000000000000001', J = '200000000000000002';
+  const { existsSync } = await import('node:fs');
+  assert.equal((await chamar(J, 'cenarios')).status, 403);
+  // Dois mapas importados: o primeiro sai da mesa mas fica no histórico (a imagem não é apagada).
+  const a = (await chamar(M, 'mapa?l=800&a=600&n=Taverna_do_Javali.png', undefined, PNG)).corpo;
+  assert.ok(a.cenario);
+  const arquivoA = db.prepare('SELECT imagem FROM mapas WHERE campanha_id = ?').get(campanha) as { imagem: string };
+  await chamar(M, 'mapa?l=900&a=700&n=Floresta.png', undefined, PNG);
+  assert.ok(existsSync(`dados/mapas/${arquivoA.imagem}`), 'o mapa anterior continua guardado');
+  let lista = (await chamar(M, 'cenarios')).corpo;
+  assert.deepEqual(lista.historico.map((x: { nome: string }) => x.nome).slice(0, 2), ['Floresta', 'Taverna do Javali']);
+  assert.equal(lista.padroes.length, 8);
+  // Miniatura feita pelo navegador.
+  const mini = `data:image/png;base64,${PNG.toString('base64')}`;
+  assert.equal((await chamar(M, 'cenario/miniatura', { id: a.cenario, mini: 'data:text/html;base64,PGI+' })).status, 400);
+  assert.equal((await chamar(M, 'cenario/miniatura', { id: a.cenario, mini })).status, 200);
+  assert.equal(Buffer.from((await chamar(M, `cenario/mini/${a.cenario}`)).corpo).length, PNG.length);
+  // Guarda na biblioteca com outro nome, muda a grade e volta com ela para a mesa.
+  assert.equal((await chamar(M, 'cenario/guardar', { id: a.cenario, salvo: true, nome: 'Javali' })).status, 200);
+  assert.equal((await chamar(M, 'cenario/usar', { id: a.cenario })).status, 200);
+  await chamar(M, 'grade', { grade: 64 });
+  await chamar(M, 'mapa?l=500&a=500&n=Outro.png', undefined, PNG);
+  await chamar(M, 'cenario/usar', { id: a.cenario });
+  const m = db.prepare('SELECT imagem, largura, grade FROM mapas WHERE campanha_id = ?').get(campanha) as { imagem: string; largura: number; grade: number };
+  assert.deepEqual([m.imagem, m.largura, m.grade], [arquivoA.imagem, 800, 64]);
+  lista = (await chamar(M, 'cenarios')).corpo;
+  assert.equal(lista.biblioteca[0].nome, 'Javali');
+  assert.equal(lista.biblioteca[0].atual, true);
+  // Só o dono mexe; outro id não existe.
+  assert.equal((await chamar(M, 'cenario/usar', { id: 99999 })).status, 404);
+  // Cenário pronto: desenhado na primeira vez, com a grade de 70 px.
+  assert.equal((await chamar(M, 'cenario/padrao', { chave: 'taverna' })).status, 200);
+  const p = db.prepare('SELECT imagem, grade FROM mapas WHERE campanha_id = ?').get(campanha) as { imagem: string; grade: number };
+  assert.deepEqual([p.imagem, p.grade], ['padrao-taverna.png', 70]);
+  assert.ok(existsSync('dados/mapas/padrao-taverna.png'));
+  assert.equal((await chamar(M, 'cenario/padrao', { chave: 'nada' })).status, 404);
+  // Apagar do histórico um mapa que não está na mesa apaga a imagem; o da biblioteca continua.
+  lista = (await chamar(M, 'cenarios')).corpo;
+  const outro = lista.historico.find((x: { nome: string }) => x.nome === 'Outro');
+  const arqOutro = (db.prepare('SELECT arquivo FROM mapa_cenarios WHERE id = ?').get(outro.id) as { arquivo: string }).arquivo;
+  assert.equal((await chamar(M, 'cenario/apagar', { id: outro.id })).status, 200);
+  assert.ok(!existsSync(`dados/mapas/${arqOutro}`));
+  assert.ok(existsSync(`dados/mapas/${arquivoA.imagem}`));
+});

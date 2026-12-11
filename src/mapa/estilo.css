@@ -1049,3 +1049,21 @@
   body.celular #placar-teste { position: fixed; top: 12px; left: 12px; right: 12px; max-width: none; z-index: 24 !important; }
   body.celular #toasts { position: fixed; z-index: 26 !important; }
   body.celular #chacoalhos { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 23; }
+
+  /* ---------- Cenários: biblioteca, histórico e prontos ---------- */
+  .grade-cenarios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .vazio-cenarios { grid-column: 1 / -1; }
+  .cartao-cenario { background: var(--painel2); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: transform .12s, border-color .12s, box-shadow .12s; }
+  .cartao-cenario:hover { transform: translateY(-2px); border-color: var(--acento); box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
+  .cartao-cenario.atual { border-color: var(--ouro); box-shadow: 0 0 0 1px var(--ouro) inset; cursor: default; }
+  .cartao-cenario.carregando { opacity: .55; pointer-events: none; }
+  .cartao-cenario .foto { position: relative; aspect-ratio: 3 / 2; background: #1a110a; display: flex; align-items: center; justify-content: center; font-size: 30px; }
+  .cartao-cenario .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cartao-cenario .na-mesa { position: absolute; left: 6px; top: 6px; background: var(--latao); color: #2b1a08; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+  .cartao-cenario .nome { padding: 6px 8px 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cartao-cenario > input { margin: 6px 8px 0; width: calc(100% - 16px); box-sizing: border-box; }
+  .cartao-cenario > small { padding: 0 8px; }
+  .cartao-cenario .nome:last-child { padding-bottom: 8px; }
+  .cartao-cenario .acoes { display: flex; gap: 4px; padding: 4px 6px 6px; }
+  .cartao-cenario .mini-acao { flex: 1; background: var(--painel3); border: 1px solid var(--borda); color: var(--texto); border-radius: 6px; cursor: pointer; padding: 3px 0; font-size: 13px; }
+  .cartao-cenario .mini-acao:hover { border-color: var(--acento); }

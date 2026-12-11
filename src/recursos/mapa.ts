@@ -20,6 +20,7 @@ export { faixaPedida, mapaPublico } from './mapaArquivos.ts';
 import { avisar as avisarTelas, campanhasAbertas, efeitosDesde, encerrarCampanha, estadoEmCache, invalidar, pulso as pulsoDa, registrarOuvinte, responderJson, transmitir, ultimoSeq, estaNoMapa } from './mapaTempoReal.ts';
 import { CLIMAS, EFEITOS_TELA, SONS_PRONTOS, tipoAudio, validarDesenho } from '../lib/mesa.ts';
 import { montarPagina } from '../lib/paginaMapa.ts';
+import { apagarImagemDeMapa, guardarAnterior, lembrarGrade, listaDeCenarios, registrarNoHistorico, servirMiniatura, tratarCenarios, type CtxCenarios } from './mapaCenarios.ts';
 import { CARTA, CARTAS, CLASSES, DOMINIOS, ESTAGIOS, dominiosTocados, limites, lugarAoEscolher, motivoParaNaoEscolher, moverCarta, type CartaDoPersonagem } from '../lib/cartasDH.ts';
 import { foraDoPersonagem, nomeDaCopia, nomeDeWebhook, validarCriatura, validarFicha, type Criatura, type FichaDH, type FichaDnd } from '../lib/fichaMapa.ts';
 import {
@@ -714,6 +715,23 @@ function abrirCena(c: Campanha, m: Mapa, cena: Cena) {
   db.prepare('UPDATE mapa_pecas SET x = MIN(x, ?), y = MIN(y, ?) WHERE campanha_id = ? AND user_id IS NOT NULL').run(cena.largura, cena.altura, c.id);
   aoTrocarCena?.(c, cena);
 }
+/** O que a biblioteca de cenários precisa do mapa da campanha. */
+function cenariosDe(c: Campanha): CtxCenarios {
+  return {
+    c,
+    imagemAtual: () => mapaDe(c.id),
+    trocarMapa: (arquivo, largura, altura, grade) => {
+      const antes = mapaDe(c.id);
+      if (antes.imagem !== arquivo) guardarAnterior(c.mestre_id, antes);
+      // Mapa novo: a névoa do outro não serve (ela recomeça coberta se estiver ligada).
+      db.prepare('UPDATE mapas SET imagem = ?, largura = ?, altura = ?, grade = ?, nevoa = NULL, versao = versao + 1 WHERE campanha_id = ?').run(arquivo, largura, altura, grade, c.id);
+      db.prepare('UPDATE mapa_pecas SET x = MIN(x, ?), y = MIN(y, ?) WHERE campanha_id = ?').run(largura, altura, c.id);
+      if (antes.imagem !== arquivo) apagarImagemDeMapa(antes.imagem, c.id);
+      avisar(c.id, 'estado');
+    },
+  };
+}
+
 /** Gancho para a música da cena (ligado pela ponte com os bardos). */
 let aoTrocarCena: ((c: Campanha, cena: Cena) => void) | undefined;
 
@@ -1017,6 +1035,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const pulso = acao.match(/^pulso\/(\d+)$/);
     if (pulso) return json(res, 200, pulsoDa(c.id, Number(pulso[1])));
     if (acao === 'imagem') return servirImagem(res, mapaDe(c.id).imagem);
+    if (acao === 'cenarios' || acao.startsWith('cenario/mini/')) {
+      if (!souMestre) return json(res, 403, { erro: 'Só o mestre vê a biblioteca de cenários.' });
+      if (acao === 'cenarios') return json(res, 200, listaDeCenarios(cenariosDe(c)));
+      return servirMiniatura(cenariosDe(c), res, acao.slice('cenario/mini/'.length));
+    }
     if (acao === 'cartas/catalogo') {
       res.setHeader('Cache-Control', 'private, max-age=3600');
       return json(res, 200, { cartas: CARTAS, dominios: DOMINIOS, classes: CLASSES, estagios: ESTAGIOS, imagens: temImagensDeCartas() });
@@ -1500,6 +1523,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   // Daqui para baixo, só o mestre da campanha.
   if (!souMestre) return json(res, 403, { erro: 'Só o mestre faz isso.' });
 
+  if (acao.startsWith('cenario/')) {
+    const r = await tratarCenarios(cenariosDe(c), acao, await lerJson<Record<string, unknown>>(req, 300_000));
+    if (r) return json(res, r.status, r.corpo);
+  }
+
   if (acao === 'livro') {
     mkdirSync(PASTA_LIVROS, { recursive: true });
     const destino = arquivoLivro(c), parcial = `${destino}.${process.pid}.parcial`;
@@ -1676,14 +1704,18 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const m = mapaDe(c.id);
     const arquivo = salvarImagem(dados, String(c.id));
     if (!arquivo) return json(res, 415, { erro: 'Use uma imagem PNG, JPG, WEBP ou GIF.' });
-    apagarImagem(m.imagem);
+    guardarAnterior(c.mestre_id, m);
     const largura = Math.round(limitar(url.searchParams.get('l'), 100, 20_000, m.largura));
     const altura = Math.round(limitar(url.searchParams.get('a'), 100, 20_000, m.altura));
     db.prepare('UPDATE mapas SET imagem = ?, largura = ?, altura = ?, versao = versao + 1 WHERE campanha_id = ?').run(arquivo, largura, altura, c.id);
     // Peças que ficaram fora do mapa novo voltam para dentro.
     db.prepare('UPDATE mapa_pecas SET x = MIN(x, ?), y = MIN(y, ?) WHERE campanha_id = ?').run(largura, altura, c.id);
+    // Todo mapa importado entra no histórico do mestre (o antigo só é apagado se não estiver guardado em lugar nenhum).
+    const nome = (url.searchParams.get('n') ?? '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const cenario = registrarNoHistorico(c.mestre_id, arquivo, nome || `Mapa de ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`, largura, altura, m.grade);
+    apagarImagemDeMapa(m.imagem, c.id);
     avisar(c.id, 'estado');
-    return json(res, 200, { ok: true });
+    return json(res, 200, { ok: true, cenario });
   }
 
   if (acao === 'npc/imagem') {
@@ -1882,7 +1914,9 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (acao === 'grade') {
-    db.prepare('UPDATE mapas SET grade = ?, versao = versao + 1 WHERE campanha_id = ?').run(Math.round(limitar(b.grade, 10, 400, 50)), c.id);
+    const grade = Math.round(limitar(b.grade, 10, 400, 50));
+    db.prepare('UPDATE mapas SET grade = ?, versao = versao + 1 WHERE campanha_id = ?').run(grade, c.id);
+    lembrarGrade(c.mestre_id, mapaDe(c.id).imagem, grade);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }
@@ -2006,7 +2040,8 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const cena = db.prepare('SELECT * FROM mapa_cenas WHERE id = ? AND campanha_id = ?').get(Number(b.id), c.id) as Cena | undefined;
     if (!cena) return json(res, 404, { erro: 'Cena não encontrada.' });
     if (mapaDe(c.id).cena_id === cena.id) return json(res, 400, { erro: 'Esta é a cena aberta: abra outra antes de apagar.' });
-    apagarImagem(cena.imagem);
+    db.prepare('UPDATE mapa_cenas SET imagem = NULL WHERE id = ?').run(cena.id);
+    apagarImagemDeMapa(cena.imagem, c.id);
     for (const p of db.prepare('SELECT imagem FROM mapa_pecas WHERE cena_id = ? AND campanha_id = ?').all(cena.id, c.id) as { imagem: string | null }[]) apagarImagem(p.imagem);
     db.prepare('DELETE FROM mapa_pecas WHERE cena_id = ? AND campanha_id = ? AND user_id IS NULL').run(cena.id, c.id);
     db.prepare('DELETE FROM mapa_cenas WHERE id = ?').run(cena.id);
@@ -2134,11 +2169,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
 /** Apaga mapa, imagens, peças, biblioteca e chat de uma campanha (chamado quando ela é apagada). */
 export function apagarMapa(campanhaId: number) {
   const m = db.prepare('SELECT imagem FROM mapas WHERE campanha_id = ?').get(campanhaId) as { imagem: string | null } | undefined;
-  apagarImagem(m?.imagem);
+  apagarImagemDeMapa(m?.imagem, campanhaId); // os da biblioteca de cenários do mestre ficam
   for (const p of db.prepare('SELECT imagem FROM mapa_pecas WHERE campanha_id = ? AND imagem IS NOT NULL').all(campanhaId) as { imagem: string }[]) apagarImagem(p.imagem);
   for (const cr of db.prepare('SELECT imagem FROM campanha_criaturas WHERE campanha_id = ? AND imagem IS NOT NULL').all(campanhaId) as { imagem: string }[]) apagarImagem(cr.imagem);
   db.prepare('DELETE FROM mapa_pecas WHERE campanha_id = ?').run(campanhaId);
-  for (const cn of cenasDe(campanhaId)) if (cn.imagem && cn.imagem !== m?.imagem) apagarImagem(cn.imagem);
+  for (const cn of cenasDe(campanhaId)) if (cn.imagem && cn.imagem !== m?.imagem) apagarImagemDeMapa(cn.imagem, campanhaId);
   db.prepare('DELETE FROM mapa_cenas WHERE campanha_id = ?').run(campanhaId);
   for (const h of db.prepare('SELECT imagem FROM mapa_handouts WHERE campanha_id = ?').all(campanhaId) as { imagem: string }[]) apagarImagem(h.imagem);
   db.prepare('DELETE FROM mapa_handouts WHERE campanha_id = ?').run(campanhaId);

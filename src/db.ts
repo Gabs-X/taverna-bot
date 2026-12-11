@@ -785,6 +785,25 @@ const MIGRACOES: (() => void)[] = [
   () => {
     db.exec('ALTER TABLE mapa_pecas ADD COLUMN pv_max INTEGER');
   },
+  // 38: biblioteca de cenários do mestre (mapas guardados e o histórico dos últimos usados), valendo em todas as mesas dele.
+  () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS mapa_cenarios (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        dono_id   TEXT NOT NULL,
+        nome      TEXT NOT NULL,
+        arquivo   TEXT NOT NULL,
+        largura   INTEGER NOT NULL,
+        altura    INTEGER NOT NULL,
+        grade     INTEGER NOT NULL,
+        miniatura TEXT,
+        salvo     INTEGER NOT NULL DEFAULT 0,
+        usado_em  INTEGER NOT NULL,
+        criado_em INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS mapa_cenarios_dono ON mapa_cenarios (dono_id, usado_em);
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

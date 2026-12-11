@@ -13,6 +13,7 @@ const DOCK = [
   { k: 'pedir', ico: '🎶', nome: 'Pedir música ao mestre', secs: ['painel-pedir'] },
   { sep: 'Mestre' },
   { k: 'mesa', ico: '🗺️', nome: 'Mesa: mapa, combate e livro', secs: ['painel-mestre', 'painel-livro'] },
+  { k: 'cenarios', ico: '🏞️', nome: 'Cenários: biblioteca, histórico e prontos', secs: ['painel-cenarios'] },
   { k: 'cenas', ico: '🎬', nome: 'Cenas e névoa', secs: ['painel-cenas'] },
   { k: 'biblioteca', ico: '👹', nome: 'NPCs e inimigos', secs: ['painel-biblioteca'] },
   { k: 'musica', ico: '🎵', nome: 'Música da mesa', secs: ['painel-musica'] },
@@ -232,8 +233,9 @@ async function importarMapa(arquivo) {
   try {
     aviso('Preparando o mapa…', 'dado', 2500);
     const { blob, l, a, reduzida } = await prepararImagem(arquivo);
-    await post(`mapa?l=${l}&a=${a}`, undefined, { headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
-    aviso(reduzida ? 'Mapa importado (reduzi a imagem para caber).' : 'Mapa importado!', 'ok');
+    const r = await post(`mapa?l=${l}&a=${a}&n=${encodeURIComponent(arquivo.name || '')}`, undefined, { headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+    aviso(reduzida ? 'Mapa importado (reduzi a imagem para caber). Ele fica no histórico de 🏞️ Cenários.' : 'Mapa importado! Ele fica no histórico de 🏞️ Cenários.', 'ok');
+    if (r && r.cenario) mandarMiniatura(r.cenario, blob);
   } catch (e) { if (e && e.message && !/^(Não deu|Só o|Use uma)/.test(e.message)) mostrarErro(e.message); }
 }
 $('arquivo').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; importarMapa(f); };

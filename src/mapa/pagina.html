@@ -53,6 +53,7 @@
       <h2>Falta o mapa da aventura</h2>
       <p>Escolha uma imagem (PNG, JPG, WEBP ou GIF) ou arraste um arquivo para cá. Imagens grandes são reduzidas sozinhas.</p>
       <label class="btn" for="arquivo">🖼️ Importar mapa</label>
+      <div style="margin-top:10px"><button class="btn" id="vazio-cenarios">🏞️ Escolher um cenário pronto</button></div>
     </div>
   </div>
   <div id="aviso-espera" class="vidro" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;border-radius:14px;text-align:center">
@@ -198,6 +199,15 @@
       <div class="mudo" id="livro-status"></div>
       <div class="linha"><label class="btn sec" for="livro-arquivo">📖 Enviar PDF</label><input id="livro-arquivo" type="file" accept="application/pdf" hidden><button class="btn sec" id="livro-abrir">Abrir</button><span style="flex:1"></span><button class="btn perigo" id="livro-tirar">Tirar</button></div>
       <div class="mudo" style="margin-top:6px">Todo mundo da mesa consulta pelo botão 📖 do mapa. Pelo mapa vão PDFs de até 95 MB; livros maiores são copiados direto no servidor.</div>
+    </section>
+    <section id="painel-cenarios" hidden>
+      <h2>Cenários</h2>
+      <div class="linha"><label class="btn sec" for="arquivo">🖼️ Importar mapa</label><button id="cen-guardar-atual" class="btn sec" title="Guarda o mapa que está na mesa agora, com a grade dele">⭐ Guardar o mapa da mesa</button></div>
+      <div class="linha" id="cen-guardar-linha" hidden><input id="cen-nome" type="text" maxlength="40" placeholder="Nome (ex.: Taverna do Javali)"><button id="cen-guardar-ok" class="btn sec">Guardar</button></div>
+      <div class="mudo" style="margin-top:6px">Clique num cenário para pôr na mesa: a grade vem junto. A biblioteca é sua e vale em todas as suas campanhas.</div>
+      <div class="rotulo-sec">⭐ Minha biblioteca</div><div id="cen-biblioteca" class="grade-cenarios"></div>
+      <div class="rotulo-sec">🕘 Usados há pouco</div><div id="cen-historico" class="grade-cenarios"></div>
+      <div class="rotulo-sec">🏰 Cenários prontos</div><div id="cen-padroes" class="grade-cenarios"></div>
     </section>
     <section id="painel-cenas" hidden>
       <h2>Cenas e névoa</h2>
