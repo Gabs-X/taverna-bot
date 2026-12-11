@@ -141,6 +141,16 @@ test('ficha mudada pelo Discord (fora do mapa) chega às telas abertas', async (
   assert.equal((await estado(M)).pecas.find((p: { userId: string }) => p.userId === A).ficha.pv, 3);
 });
 
+test('página do mapa vem compactada (gzip) quando o navegador aceita', async () => {
+  const { get } = await import('node:http');
+  const r = await new Promise<import('node:http').IncomingMessage>((ok) => get(`${base}/m/${campanha}`, { headers: { ...cookie(M), 'Accept-Encoding': 'gzip' } }, ok));
+  r.resume();
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.headers['content-encoding'], 'gzip');
+  const s = await fetch(`${base}/m/${campanha}`, { headers: { ...cookie(M), 'Accept-Encoding': 'gzip' } });
+  assert.match(await s.text(), /<canvas/); // o fetch descompacta sozinho
+});
+
 test('estado vem compactado (gzip) quando o navegador aceita', async () => {
   const r = await fetch(`${base}/api/m/${campanha}/estado`, { headers: { ...cookie(M), 'Accept-Encoding': 'gzip' } });
   assert.equal(r.status, 200);

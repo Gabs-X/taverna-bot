@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { ChannelType, OverwriteType, PermissionFlagsBits, type Client, type Message, type TextChannel, type Webhook } from 'discord.js';
 import { db } from '../db.ts';
 import { AMBIENTES, ehAmbiente, lerComandoMusica, type FilaTocando, type PedidoMusica } from '../lib/ambientes.ts';
@@ -852,6 +853,8 @@ const ROTAS_MESA = /^(area(\/|$)|descanso(\/|$)|musica\/(pedir|cancelar|pedido)$
 
 // A página é montada das partes (esqueleto, estilo e src/mapa/js) uma vez, quando o bot sobe.
 const PAGINA = montarPagina();
+// A página tem uns 650 KB (código e estilo juntos); compactada uma vez só, vai com cerca de um quinto disso.
+const PAGINA_GZIP = gzipSync(PAGINA, { level: 9 });
 const AJUDA = readFileSync(new URL('../mapa/ajuda.html', import.meta.url), 'utf8');
 
 const json = (res: ServerResponse, status: number, corpo: unknown) => {
@@ -982,7 +985,12 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (pagina) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
+    const cabecalho = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', Vary: 'Accept-Encoding' };
+    if (/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+      res.writeHead(200, { ...cabecalho, 'Content-Encoding': 'gzip' });
+      return void res.end(PAGINA_GZIP);
+    }
+    res.writeHead(200, cabecalho);
     return void res.end(PAGINA);
   }
 
