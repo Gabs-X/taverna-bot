@@ -296,4 +296,14 @@ function painelMeu() {
   $('meu-sub').textContent = p.ficha ? [p.ficha.classe, p.ficha.nivel ? 'nível ' + p.ficha.nivel : ''].filter(Boolean).join(' · ') : 'Crie a ficha e escolha a foto';
   $('abrir-ficha').textContent = p.ficha ? '✏️ Ficha e foto' : '✨ Criar meu personagem';
   $('meu-resumo').onclick = () => { selecionada = p.id; centralizar(p); painel(); desenhar(); };
+  // D&D: vida e números rápidos logo abaixo do retrato.
+  const f = p.ficha, dnd = estado.campanha.sistema === 'dnd' && f;
+  $('meu-vida').hidden = $('meu-stats').hidden = !dnd;
+  if (!dnd) return;
+  const max = Math.max(1, Number(f.pv_max) || 1), atual = Number(f.pv_atual) || 0, pct = Math.max(0, Math.min(100, (atual / max) * 100));
+  const barra = $('meu-vida').querySelector('i'); barra.style.width = pct + '%';
+  barra.style.background = pct > 50 ? '' : pct > 20 ? 'linear-gradient(180deg, #f2c75c, #c28a24)' : 'linear-gradient(180deg, #ef7a62, #b23a2e)';
+  $('meu-vida').querySelector('span').textContent = `${atual} / ${max} PV`;
+  const ini = modDnd(Number(f.destreza) || 10) + (Number(f.ini_extra) || 0);
+  $('meu-stats').replaceChildren(...[['CA', f.ca], ['Ataque base', sinal(Number(f.bba) || 0)], ['Iniciativa', sinal(ini)], ['Fort / Ref / Von', [f.fort, f.ref, f.von].map((x) => sinal(Number(x) || 0)).join(' ')]].map(([r, v]) => { const d = el('div'); d.append(el('b', '', String(v ?? '—')), el('small', '', r)); return d; }));
 }

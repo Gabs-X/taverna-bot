@@ -786,3 +786,108 @@
   .opcoes-desc .desc-pv { grid-column: 1 / -1; }
   .opcoes-desc .desc-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; }
   .opcoes-desc .desc-btn b { font-size: 15px; } .opcoes-desc .desc-btn small { font-weight: 400; opacity: .85; }
+
+  /* ======================================================================
+     Refino visual: mesma taverna, mais acabamento. Gavetas com blocos em
+     relevo, títulos em latão, campos e botões mais macios, pergaminho com
+     moldura dupla nas janelas e um caderno pautado nas anotações.
+     ====================================================================== */
+  button.btn, label.btn, .filtros button, #acoes-mapa button, #dock .ferr, .ferr { transition: filter .15s, transform .08s, box-shadow .18s, background .18s, border-color .18s, color .18s; }
+
+  /* --- Barra de ícones --- */
+  #dock { padding: 6px; border-color: #8a6233; box-shadow: inset 0 1px rgba(255, 220, 160, .08), inset 0 0 0 1px rgba(0, 0, 0, .35), 0 12px 28px rgba(0, 0, 0, .55); }
+  #dock .ferr { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)) saturate(1.15) brightness(1.08); }
+  #dock .ferr:hover { background: rgba(240, 195, 90, .12); border-color: rgba(217, 164, 65, .45); transform: translateX(2px); }
+  #dock .ferr.ativo { box-shadow: inset 0 1px rgba(255, 255, 255, .45), 0 1px 0 #4a300e, 0 0 14px rgba(240, 195, 90, .45); transform: none; }
+  #dock .sep-mestre { color: #c9a165; border-top-color: #7a5532; }
+
+  /* --- Gaveta --- */
+  #gaveta { width: 400px; border-color: #8a6233; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45), inset 0 0 0 4px rgba(138, 98, 51, .14), 0 20px 44px rgba(0, 0, 0, .62); }
+  .gaveta-topo { position: relative; padding: 12px 12px 11px 16px; background: linear-gradient(180deg, #402913, #27190d); border-bottom: 1px solid #8a6233; box-shadow: 0 1px rgba(255, 220, 160, .07), 0 8px 14px -8px rgba(0, 0, 0, .7); z-index: 1; }
+  .gaveta-topo::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: -4px; height: 1px; background: linear-gradient(90deg, transparent, rgba(240, 195, 90, .55), transparent); }
+  .gaveta-topo h2 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .gaveta-topo h2 .ico { font-size: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+  .gaveta-topo h2 .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15.5px; letter-spacing: .04em; background: linear-gradient(180deg, #ffe7ad 10%, #e2ac4a 60%, #b98030); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .9)); }
+  .gaveta-topo button { transition: background .15s, transform .15s; }
+  .gaveta-topo button:hover { background: #7a2018; border-color: #b23a2e; transform: rotate(90deg); }
+  #gaveta-corpo { padding: 12px 12px 4px; background: radial-gradient(ellipse at 50% 0%, rgba(255, 190, 110, .05), transparent 70%); }
+  #gaveta-corpo section { margin-bottom: 12px; padding: 14px 15px; border: 1px solid rgba(138, 98, 51, .5); border-radius: 11px; background: linear-gradient(180deg, rgba(255, 220, 160, .045), rgba(0, 0, 0, .14)); box-shadow: inset 0 1px rgba(255, 220, 160, .06), 0 3px 8px rgba(0, 0, 0, .25); }
+  #gaveta-corpo section:last-child { border-bottom: 1px solid rgba(138, 98, 51, .5); }
+  #gaveta.uma #gaveta-corpo section { border: 0; background: none; box-shadow: none; padding: 4px 6px 10px; }
+  #gaveta-corpo h2 { color: #f0c35a; margin-bottom: 12px; }
+  #gaveta-corpo .mudo, #gaveta-corpo small { line-height: 1.45; }
+  #gaveta-corpo .rotulo-sec { color: #e2ac4a; }
+  #gaveta-corpo .rotulo-sec::after { background: linear-gradient(90deg, #7a5532, transparent); }
+
+  /* --- Botões --- */
+  button.btn, label.btn { border-radius: 9px; letter-spacing: .01em; }
+  button.btn:hover, label.btn:hover { filter: brightness(1.1) saturate(1.1); box-shadow: inset 0 1px rgba(255, 255, 255, .5), 0 2px 0 #5a3a10, 0 4px 12px rgba(240, 175, 70, .3); }
+  button.btn.sec:hover, label.btn.sec:hover { filter: none; background: linear-gradient(180deg, #5c3f26, #432d1a); border-color: #a87a40; box-shadow: inset 0 1px rgba(255, 220, 160, .14), 0 2px 0 #170e07, 0 0 0 1px rgba(240, 195, 90, .12); }
+  #ficha-card button.btn.sec:hover, .modal button.btn.sec:hover, #ficha-card label.btn.sec:hover, .modal label.btn.sec:hover { background: linear-gradient(180deg, #fff3d6, #e6cf9f); border-color: #9a7440; }
+  button.btn:disabled { opacity: .5; cursor: not-allowed; filter: grayscale(.4); transform: none; }
+  button.btn:focus-visible, label.btn:focus-within, .filtros button:focus-visible { outline: 2px solid rgba(240, 195, 90, .75); outline-offset: 2px; }
+
+  /* --- Campos no escuro --- */
+  #gaveta input[type=text], #gaveta input[type=number], #gaveta select, #painel input[type=text], #painel input[type=number], #painel select, #gaveta textarea {
+    background: linear-gradient(180deg, #120a05, #1a110a); border-color: #5f4428; box-shadow: inset 0 2px 5px rgba(0, 0, 0, .55), 0 1px rgba(255, 220, 160, .05); }
+  #gaveta input:hover, #gaveta select:hover, #painel input:hover, #painel select:hover { border-color: #7f5c35; }
+  input[type=text]:focus, input[type=number]:focus, select:focus { border-color: var(--acento) !important; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .3), 0 0 0 3px rgba(217, 164, 65, .22) !important; }
+  input[type=checkbox] { width: 15px; height: 15px; vertical-align: -2px; }
+
+  /* --- Filtros e abas em pílula --- */
+  .filtros { padding: 3px; gap: 3px; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px solid #4a321d; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+  .filtros button { border: 1px solid transparent; background: transparent; border-radius: 7px; }
+  .filtros button:hover { color: var(--texto); background: rgba(255, 220, 160, .06); }
+  .filtros button.on { background: var(--latao); color: #2b1a08; border-color: #7a5218; box-shadow: inset 0 1px rgba(255, 255, 255, .45), 0 1px 3px rgba(0, 0, 0, .4); }
+  .notas-abas, .abas-bes { padding: 3px; gap: 3px; border-radius: 11px; background: rgba(0, 0, 0, .28); border: 1px solid #4a321d; display: flex; }
+  .modal .abas-bes { background: rgba(130, 88, 34, .12); border-color: #cfb380; }
+  .notas-abas button, .abas-bes button { flex: 1; justify-content: center; }
+
+  /* --- Itens das listas (biblioteca, personagens) --- */
+  .lib-item { border-radius: 10px; transition: background .15s, transform .12s; }
+  .lib-item:hover { background: rgba(255, 220, 160, .06); }
+
+  /* --- Caderno de anotações: papel pautado --- */
+  #notas-texto { background: linear-gradient(90deg, transparent 21px, rgba(196, 80, 44, .4) 21px 22px, transparent 22px), repeating-linear-gradient(180deg, transparent 0 25px, rgba(140, 95, 40, .2) 25px 26px), radial-gradient(ellipse at 20% 0%, #fbf1d8, #efdcb2 60%, #e3ca96) !important;
+    background-attachment: local !important; color: #3b2814 !important; line-height: 26px; padding: 4px 16px 8px 30px; font-family: var(--fonte-texto); font-size: 15px;
+    border: 1px solid #b08c55 !important; border-radius: 10px; box-shadow: inset 2px 0 0 rgba(196, 80, 44, .0), inset 22px 0 0 -21px rgba(196, 80, 44, .45), inset 0 2px 8px rgba(80, 50, 15, .25) !important; }
+  #notas-texto::placeholder { color: #8a6c48; }
+  #notas-texto:focus { border-color: #d9a441 !important; box-shadow: inset 22px 0 0 -21px rgba(196, 80, 44, .45), 0 0 0 3px rgba(217, 164, 65, .25) !important; }
+
+  /* --- Bandeja dos personagens e barra de ações --- */
+  #bandeja { padding: 10px 12px; gap: 9px; }
+  .card { width: 138px; padding: 8px 9px; border-radius: 10px; background: linear-gradient(180deg, #432c19, #2a1b10); box-shadow: inset 0 1px rgba(255, 220, 160, .07); }
+  .card .nome { font-size: 12.5px; }
+  .barra-pv { height: 7px; }
+  #acoes-mapa { padding: 6px 8px; border-top: 2px solid #8a6233; }
+  #acoes-mapa button { white-space: nowrap; }
+  #acoes-mapa button:hover { background: rgba(240, 195, 90, .1); border-color: rgba(217, 164, 65, .45); }
+
+  /* --- Janelas de pergaminho: moldura dupla --- */
+  .modal > .caixa:not(.livro) { box-shadow: inset 0 0 0 1px rgba(255, 250, 235, .55), inset 0 0 0 6px transparent, inset 0 0 0 7px rgba(150, 105, 45, .28), inset 0 0 70px rgba(150, 100, 40, .16), 0 26px 70px rgba(0, 0, 0, .7) !important; }
+  .modal h2 { letter-spacing: .02em; }
+  .modal { backdrop-filter: blur(2px); }
+  .modal .fechar { transition: transform .15s, filter .15s; }
+  .modal .fechar:hover { transform: rotate(90deg) scale(1.05); filter: brightness(1.1); }
+
+  /* --- Chat --- */
+  #texto { border-radius: 10px; }
+  .abas button.ativa { text-shadow: 0 0 12px rgba(240, 195, 90, .35); }
+
+  /* --- Meu personagem: cartão do herói --- */
+  #meu-resumo { padding: 10px; border-radius: 12px; background: linear-gradient(135deg, rgba(240, 195, 90, .12), rgba(0, 0, 0, .15)); border: 1px solid rgba(217, 164, 65, .35); cursor: pointer; }
+  #meu-resumo:hover { border-color: rgba(240, 195, 90, .6); }
+  #meu-avatar { width: 54px; height: 54px; font-size: 19px; box-shadow: 0 0 0 2px #d9a441, 0 0 0 4px rgba(0, 0, 0, .5), 0 4px 12px rgba(0, 0, 0, .5); }
+  #meu-nome { font-family: var(--fonte-titulo); font-size: 16px; font-weight: 700; color: var(--ouro); }
+  .meu-vida { display: flex; align-items: center; gap: 10px; margin: 10px 2px 4px; }
+  .meu-vida .barra-pv { flex: 1; height: 10px; border-radius: 6px; }
+  .meu-vida span { font-family: var(--fonte-titulo); font-weight: 700; font-size: 12.5px; color: var(--texto); white-space: nowrap; }
+  .meu-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 10px; }
+  .meu-stats > div { text-align: center; padding: 7px 4px 6px; border-radius: 9px; background: rgba(0, 0, 0, .28); border: 1px solid #5c4026; box-shadow: inset 0 1px rgba(255, 220, 160, .05); }
+  .meu-stats b { display: block; font-family: var(--fonte-titulo); font-size: 16px; color: var(--ouro); line-height: 1.15; }
+  .meu-stats > div:last-child b { font-size: 12px; padding-top: 3px; letter-spacing: -.02em; }
+  .meu-stats small { font-size: 10.5px; }
+  .meu-acoes { display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .meu-acoes .btn { justify-content: center; }
+  .card { width: 158px; }
+  .card .nome { font-size: 11.5px; letter-spacing: .01em; }

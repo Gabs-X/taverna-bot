@@ -50,7 +50,7 @@ function abrirGaveta(k) {
   if (gavetaAberta === k) return fecharGaveta();
   const d = DOCK.find((x) => x.k === k); if (!d || !d.secs) return;
   gavetaAberta = k;
-  $('gaveta-titulo').textContent = d.ico + ' ' + d.nome;
+  $('gaveta-titulo').replaceChildren(el('span', 'ico', d.ico), el('span', 'nome', d.nome));
   for (const sec of $('gaveta-corpo').children) sec.classList.toggle('na-gaveta', d.secs.includes(sec.id));
   $('gaveta').classList.toggle('uma', d.secs.filter((id) => !$(id).hidden).length <= 1);
   $('gaveta').hidden = false; $('gaveta-corpo').scrollTop = 0;
