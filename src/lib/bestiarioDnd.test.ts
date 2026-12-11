@@ -67,3 +67,25 @@ test('lê monstros do Livro dos Monstros escaneado (bloco com rótulos e tabela)
   const troll = l.find((m) => m.id === 'troll-teste')!;
   assert.deepEqual([troll.nd, troll.categoria, troll.pv, troll.ca, troll.toque, troll.arma, troll.ataque, troll.dano, troll.agarrar, troll.pagina], [5, 'Gigante', 63, 16, 11, 'garra', 9, '1d6+6', '+4/+14', 2]);
 });
+
+test('Livro dos Monstros lido do PDF: nomes e dados de vida corrigidos, números do SRD quando o monstro está nos dois', async () => {
+  const { juntarBestiarioDnd, limparDadosDeVida } = await import('./bestiarioDnd.ts');
+  assert.equal(limparDadosDeVida('4dl 0+4'), '4d10+4');
+  assert.equal(limparDadosDeVida('l 4d8+84'), '14d8+84');
+  assert.equal(limparDadosDeVida('Sd8+23'), '5d8+23');
+  assert.equal(limparDadosDeVida('sem dados'), 'sem dados');
+  const goblinSrd = BESTIARIO_DND.find((a) => a.id === 'goblin')!;
+  const livro = [
+    { ...goblinSrd, tamanho: 'Médio' as const, iniciativa: 0, descricao: 'Do livro.', pagina: 149 },
+    { ...goblinSrd, id: 'l1ch', nome: 'L1ch', dv: '11dl2', ataqueTexto: 'à d1stãncia', descricao: '' },
+  ] as never[];
+  const lista = juntarBestiarioDnd(livro);
+  const goblin = lista.find((a) => a.nome === 'Goblin')!;
+  assert.equal(goblin.tamanho, goblinSrd.tamanho);
+  assert.equal(goblin.iniciativa, goblinSrd.iniciativa);
+  assert.equal(goblin.descricao, 'Do livro.');
+  const lich = lista.find((a) => a.nome === 'Lich') as unknown as { dv: string; ataqueTexto: string };
+  assert.equal(lich.dv, '11d12');
+  assert.equal(lich.ataqueTexto, 'à distãncia');
+  assert.equal(lista.filter((a) => a.nome === 'Goblin').length, 1);
+});

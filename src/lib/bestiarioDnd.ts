@@ -144,3 +144,54 @@ export function notasDoMonstro(a: MonstroDnd) {
 
 /** Tamanho da peça no mapa (em casas). */
 export const casasDoTamanho = (t: TamanhoDnd) => ({ Mínimo: 0.5, Diminuto: 0.5, Miúdo: 0.5, Pequeno: 1, Médio: 1, Grande: 2, Enorme: 3, Imenso: 4, Colossal: 6 })[t] ?? 1;
+
+// ---------- Limpeza do Livro dos Monstros lido do PDF escaneado ----------
+
+/** Nomes que o OCR estragou (o resto do texto do livro fica como veio). */
+const NOMES_OCR: Record<string, string> = {
+  'Ab Omina Çã O': 'Abominação', 'Abocanhaoor Matraqueante': 'Abocanhador Matraqueante', Acha1erai: 'Achaierai', 'An:io': 'Anjo, Deva Astral',
+  'Anio, Planetario': 'Anjo, Planetário', 'Anio, Solar': 'Anjo, Solar', 'Anoro- Esfinge': 'Andro-Esfinge', 'Aranha Lnterplanar': 'Aranha Interplanar',
+  'Armmho Atroz': 'Arminho Atroz', Behtr: 'Behir', Bralanl: 'Bralani', 'Bruxado Mar': 'Bruxa do Mar', 'C:io Teleporiador': 'Cão Teleportador',
+  'Carcaju Atro1': 'Carcaju Atroz', 'Colem de Pedro': 'Golem de Pedra', 'Combatente Elfo de 1° N Ível': 'Combatente Elfo de 1º Nível',
+  'Crio· Esfinge': 'Crio-Esfinge', Desrrachan: 'Destrachan', Doppclgangcr: 'Doppelganger', Dragonado: 'Dragonne', Dreich: 'Dretch',
+  'Elemenral da Água': 'Elemental da Água', Erimyes: 'Erínia', 'Esqueleto de Urso-Coruia': 'Esqueleto de Urso-Coruja', Etiin: 'Ettin',
+  'Gigante das Colmas': 'Gigante da colina', Ogromago: 'Ogro mago', 'Aranha Média': 'Aranha monstruosa média', 'Homúnculo': 'Homúnculo', 'Golem de Sarro': 'Golem de Barro', Grtg: 'Grig', L1ch: 'Lich', 'Limo Ci Nze Nto': 'Limo Cinzento',
+  'Lngario Elerrico': 'Lagarto Elétrico', Locarhah: 'Locathah', Loboa1roz: 'Lobo Atroz', 'Masrim das Sombras': 'Mastim das Sombras',
+  'Mepbir da Terra': 'Mephit da Terra', 'Mepbir do Sal': 'Mephit do Sal', 'Mepbit da Água': 'Mephit da Água', 'Mephir do Fogo': 'Mephit do Fogo',
+  'Mephit da Poein': 'Mephit da Poeira', Mohig: 'Mohrg', 'Obieto Animado Médio': 'Objeto Animado Médio', Oerro: 'Derro', Orider: 'Drider',
+  Oryugh: 'Otyugh', Povolagano: 'Povo Lagarto', 'Rasteiante Noturno': 'Rastejante Noturno', 'Saqueador .etéreo': 'Saqueador Etéreo', Sattro: 'Sátiro',
+  'Slaad da .mor1e': 'Slaad da Morte', Srirge: 'Stirge', 'Tanaruga-Dragão': 'Tartaruga-Dragão', 'Tiefu Ng': 'Tiefling', 'Toianida Ancião': 'Tojanida Anciã',
+  'Toianida Jovem': 'Tojanida Jovem', 'Tricer:í1ops': 'Tricerátops', Troglodira: 'Troglodita', 'Venne da Carniça': 'Verme da Carniça',
+  Vugouille: 'Vargouille', Yrihak: 'Yrthak', 'Aguia Gigante': 'Águia Gigante',
+};
+
+/** "4dl 0+4" → "4d10+4", "l4d8+84" → "14d8+84", "Sd8+23" → "5d8+23". Se não der para salvar, devolve como veio. */
+export function limparDadosDeVida(dv: string) {
+  const t = String(dv ?? '').replace(/\s+/g, '').replace(/[lI|!]/g, '1').replace(/[oO]/g, '0').replace(/S/g, '5').replace(/[~–—]/g, '-');
+  return /^\d+d\d+([+-]\d+)?$/.test(t) ? t : String(dv ?? '');
+}
+
+/** "d1stãncia" → "distância", "azagaıa" → "azagaia": dígito 1 ou i sem pingo no meio de uma palavra é um i. */
+const limparTexto = (s: unknown) => (typeof s === 'string' ? s.replace(/ı/g, 'i').replace(/(?<=\p{L})1(?=\p{L})/gu, 'i') : s);
+
+const chaveNome = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Junta o Livro dos Monstros (lido do PDF) com o SRD: corrige nomes e dados de vida do OCR e, quando o monstro
+ * está nos dois, os números de combate vêm do SRD (conferidos) e o texto do livro (descrição, página, habilidades) fica.
+ */
+export function juntarBestiarioDnd(livro: MonstroDnd[], srd: MonstroDnd[] = BESTIARIO_DND): MonstroDnd[] {
+  const porNome = new Map<string, MonstroDnd>();
+  for (const bruto of livro) {
+    const a = Object.fromEntries(Object.entries(bruto).map(([k, v]) => [k, Array.isArray(v) ? v.map(limparTexto) : limparTexto(v)])) as MonstroDnd;
+    a.nome = NOMES_OCR[bruto.nome] ?? a.nome;
+    a.dv = limparDadosDeVida(a.dv);
+    porNome.set(chaveNome(a.nome), a);
+  }
+  for (const s of srd) {
+    const k = chaveNome(s.nome), l = porNome.get(k);
+    if (!l) { porNome.set(k, s); continue; }
+    porNome.set(k, { ...l, id: s.id, nome: s.nome, nd: s.nd, categoria: s.categoria, tamanho: s.tamanho, dv: s.dv, pv: s.pv, ca: s.ca, iniciativa: s.iniciativa, ataque: s.ataque, arma: s.arma, dano: s.dano, deslocamento: s.deslocamento, especiais: l.especiais?.length ? l.especiais : s.especiais, descricao: l.descricao || s.descricao });
+  }
+  return [...porNome.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}

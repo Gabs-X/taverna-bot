@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
 import { ehAmbiente, type ComandoMusica } from '../lib/ambientes.ts';
 import { type Adversario, notasDoAdversario, sugerirEncontro, CUSTO_TIPO, pontosDeBatalha, custoDe } from '../lib/bestiario.ts';
-import { BESTIARIO_DND, casasDoTamanho, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, type MonstroDnd } from '../lib/bestiarioDnd.ts';
+import { BESTIARIO_DND, casasDoTamanho, juntarBestiarioDnd, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, type MonstroDnd } from '../lib/bestiarioDnd.ts';
 import { rolar } from '../lib/dados.ts';
 import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
 import { type Criatura } from '../lib/fichaMapa.ts';
@@ -107,8 +107,7 @@ export function bestiarioDnd(): MonstroDnd[] {
   if (bestiarioDndCache?.mtime !== mtime) {
     let livro: MonstroDnd[] = [];
     try { if (mtime) livro = JSON.parse(readFileSync(ARQUIVO_BESTIARIO_DND, 'utf8')) as MonstroDnd[]; } catch (e) { console.error('[mapa] bestiário de D&D ilegível:', e); }
-    const ids = new Set(livro.map((a) => a.id));
-    bestiarioDndCache = { mtime, lista: [...livro, ...BESTIARIO_DND.filter((a) => !ids.has(a.id))].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
+    bestiarioDndCache = { mtime, lista: juntarBestiarioDnd(livro, BESTIARIO_DND) };
   }
   return bestiarioDndCache.lista;
 }
