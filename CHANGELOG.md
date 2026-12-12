@@ -1,5 +1,14 @@
 # Novidades do Taverneiro
 
+## v1.22.0 (12/12/2026)
+
+- 🖼️ **Handouts só para quem o mestre escolher**: o mestre pode mostrar uma imagem para a mesa toda ou só para alguns jogadores. Quem não foi escolhido não vê nada.
+- 📜 **Histórico de handouts**: cada um guarda os handouts que recebeu na campanha, com a data, para abrir de novo quando quiser (no 🖼️ do mapa e embaixo do seu personagem, inclusive no celular).
+- ⚒️ **Armas próprias no D&D**: crie a sua arma na ficha com nome, descrição, tipo de dano, alcance, acerto, dano, decisivo e dano extra. Ela entra no ataque como as outras.
+- 🧙 **Ficha antiga no criador completo**: quem fez a ficha de D&D pelo formulário simples agora abre o criador completo com os mesmos números (e pode subir de nível).
+- ⚖️ **Regra da mesa: nada de debuff automático**: a Fúria não deixa mais fatigado, a investida não tira CA, o peso da mochila não reduz o deslocamento e ninguém fica desprevenido sem quem ataca marcar.
+- 🎲 Na rolagem com a mão, a rolagem escondida do mestre não aparece mais para a mesa.
+
 ## v1.21.0 (11/12/2026)
 
 - 🤲 Dois jeitos de rolar: ⚡ Automática (clicou, rolou) ou 🤲 Na mão, em que você pega os dados com o formato de cada face, chacoalha com o mouse ou o dedo ouvindo os dados baterem e solta para jogar. A mesa toda vê os seus dados tremendo ao vivo até caírem.
