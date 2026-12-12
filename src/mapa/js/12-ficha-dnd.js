@@ -98,6 +98,40 @@ function novoGuiaDnd(p) {
     ...detalhesDaFicha(f, s),
   };
 }
+/**
+ * Ficha de D&D feita no formulário simples (sem guia): monta a guia com os valores prontos dos atributos,
+ * a classe e a raça pelo nome, e o que a ficha tem a mais que a conta vira ajuste (como na importação do PDF).
+ * null: classe que o criador guiado não conhece (multiclasse, classe de prestígio), segue no formulário simples.
+ */
+function guiaDaFichaSimples(p) {
+  const f = p.ficha, g = novoGuiaDnd(p);
+  g.classe = Object.keys(CLASSES_DND).find((k) => chaveClasse(CLASSES_DND[k].nome) === chaveClasse(f.classe)) || null;
+  if (!g.classe) return null;
+  g.raca = Object.keys(RACAS_DND).find((k) => chaveClasse(RACAS_DND[k].nome) === chaveClasse(f.raca)) || null;
+  g.metodo = 'valores'; g.aumentos = {};
+  g.base = Object.fromEntries(ATRIBUTOS_DND.map((a) => [a, Number(f[a]) || 10]));
+  g.armadura = 'nenhuma'; g.escudo = 'nenhum';
+  const rel = ['Sua ficha foi feita no formulário simples e agora abriu no criador completo, com os números que ela já tinha. Confira os passos e clique em 💾 Salvar personagem.'], avisos = [];
+  if (!g.raca && f.raca) avisos.push(`Raça "${f.raca}" não reconhecida: escolha no passo Raça.`);
+  for (const k of ['pv', 'ca', 'res', 'fort', 'ref', 'von', 'ini', 'pericias', 'talentos']) g.extras[k] = 0;
+  let c = calcularDnd(g);
+  const gastos = custoPericias(g); if (c.pericias !== null && gastos > c.pericias) g.extras.pericias = gastos - c.pericias;
+  if (g.talentos.length > c.talentos) g.extras.talentos = g.talentos.length - c.talentos;
+  c = calcularDnd(g);
+  const ajuste = (rot, campo, salvo, conta) => {
+    if (!Number.isFinite(salvo) || conta === null || salvo === conta) return;
+    if (salvo > conta || campo === 'pv') { g.extras[campo] = (g.extras[campo] || 0) + (salvo - conta); rel.push(`${rot}: a ficha tinha ${salvo}, a conta dá ${conta} → ajuste ${sinal(salvo - conta)}`); }
+    else avisos.push(`${rot}: a ficha tinha ${salvo}, mas a conta dá ${conta}. Se o mestre quiser o valor antigo, ajuste no passo Quem é.`);
+  };
+  ajuste('PV', 'pv', Number(f.pv_max), c.pv_max);
+  ajuste('CA (armadura, escudo e itens; se escolher a armadura no passo Armadura e armas, diminua este ajuste)', 'ca', Number(f.ca), c.ca);
+  ajuste('Fortitude', 'fort', Number(f.fort), c.fort);
+  ajuste('Reflexos', 'ref', Number(f.ref), c.ref);
+  ajuste('Vontade', 'von', Number(f.von), c.von);
+  ajuste('Iniciativa extra', 'ini', Number(f.ini_extra) || 0, c.ini_extra);
+  g._relatorio = { titulo: '📜 Ficha convertida para o criador completo', rel, avisos };
+  return g;
+}
 /** O resto da ficha (identidade, XP, moedas, armas, talentos, itens...), salvo em fichas.detalhes. */
 function detalhesDaFicha(f, s) {
   let d = {};
@@ -301,9 +335,11 @@ let npcFichaDnd = null;
 async function abrirFichaGuiadaDnd(subir, cr) {
   npcFichaDnd = cr || null;
   const p = cr ? { nome: cr.nome, ficha: cr.fichaDnd, avatar: cr.avatar } : minhaPeca(); if (!p) return;
-  if (!cr && p.ficha && !p.ficha.guia && !subir) return abrirFichaLivre();
   try { await carregarRegrasDnd(); } catch { return; }
-  guiaDnd = novoGuiaDnd(p);
+  // Ficha feita no formulário simples (sem a guia): vira ficha guiada com os números que já tem.
+  const simples = !cr && p.ficha && !p.ficha.guia;
+  guiaDnd = simples ? guiaDaFichaSimples(p) : novoGuiaDnd(p);
+  if (simples && !guiaDnd) return abrirFichaLivre();
   if (cr && !guiaDnd.nome) guiaDnd.nome = cr.nome;
   if (subir) guiaDnd.nivel = Math.min(20, Number(p.ficha.nivel) + 1);
   subindoDnd = !!subir;

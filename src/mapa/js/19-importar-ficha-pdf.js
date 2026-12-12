@@ -183,7 +183,7 @@ function relatorioImportacao(caixa) {
   const r = guiaDnd && guiaDnd._relatorio; if (!r) return;
   const box = el('div', 'relatorio-pdf');
   const fechar = el('button', 'btn sec', '✕'); fechar.type = 'button'; fechar.title = 'Fechar o relatório'; fechar.onclick = () => { guiaDnd._relatorio = null; desenharGuiaDnd(); };
-  const cab = el('div', 'cab'); cab.append(el('b', '', '📄 Importado do PDF'), fechar);
+  const cab = el('div', 'cab'); cab.append(el('b', '', r.titulo || '📄 Importado do PDF'), fechar);
   box.append(cab);
   const ul = el('ul'); for (const t of r.rel) ul.append(el('li', '', t)); box.append(ul);
   if (r.avisos.length) { const ua = el('ul', 'avisos'); for (const t of r.avisos) ua.append(el('li', '', '⚠️ ' + t)); box.append(ua); }
