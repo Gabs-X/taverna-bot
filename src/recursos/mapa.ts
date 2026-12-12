@@ -57,7 +57,7 @@ type Campanha = { id: number; guild_id: string; nome: string; sistema: 'dh' | 'd
 type Mapa = {
   campanha_id: number; imagem: string | null; largura: number; altura: number; grade: number; versao: number;
   combate: number; rodada: number; vez: number | null; vida_inimigos: 'escondida' | 'estado' | 'exata';
-  nevoa_ligada: number; nevoa: string | null; cena_id: number | null; handout_id: number | null; visao: number; cortina: number;
+  nevoa_ligada: number; nevoa: string | null; cena_id: number | null; handout_id: number | null; handout_para: string | null; visao: number; cortina: number;
 };
 type Peca = {
   id: number; campanha_id: number; user_id: string | null; nome: string; x: number; y: number; imagem: string | null; versao_img: number; tamanho: number;
@@ -349,6 +349,30 @@ function vidaParaJogadores(m: Mapa, cr: CriaturaSalva | undefined, p: Peca) {
 }
 const lerMedo = (g: string) => (db.prepare('SELECT medo FROM dh_medo WHERE guild_id = ?').get(g) as { medo: number } | undefined)?.medo ?? 0;
 
+/** Para quem o handout aberto agora está (null = a mesa toda). */
+function paraDoHandout(m: Mapa): string[] | null {
+  if (!m.handout_para) return null;
+  try { const v = JSON.parse(m.handout_para); return Array.isArray(v) ? v.map(String) : null; } catch { return null; }
+}
+/** Quem recebeu um handout (o mestre vê; cada jogador guarda o histórico dos que recebeu). */
+const quemRecebeu = (id: number) => (db.prepare('SELECT user_id FROM handout_entregas WHERE handout_id = ?').all(id) as { user_id: string }[]).map((r) => r.user_id);
+const recebeu = (id: number, u: string) => !!db.prepare('SELECT 1 FROM handout_entregas WHERE handout_id = ? AND user_id = ?').get(id, u);
+/**
+ * Abre um handout para a mesa toda (para vazio ou null) ou só para os jogadores escolhidos, e marca a entrega
+ * no histórico de cada um. id null fecha o handout aberto. Devolve os ids de quem recebeu.
+ */
+function entregarHandout(c: Campanha, id: number | null, para: unknown): string[] {
+  mapaDe(c.id);
+  const jogadores = idsJogadores(c.id);
+  const escolhidos = Array.isArray(para) ? [...new Set(para.map(String))].filter((u) => jogadores.includes(u)) : [];
+  const todos = !escolhidos.length;
+  db.prepare('UPDATE mapas SET handout_id = ?, handout_para = ? WHERE campanha_id = ?').run(id, id && !todos ? JSON.stringify(escolhidos) : null, c.id);
+  if (!id) return [];
+  const alvo = todos ? jogadores : escolhidos, agora = Date.now();
+  const ins = db.prepare('INSERT OR IGNORE INTO handout_entregas (handout_id, campanha_id, user_id, recebido_em) VALUES (?, ?, ?, ?)');
+  for (const u of alvo) ins.run(id, c.id, u, agora);
+  return alvo;
+}
 function handoutDe(c: Campanha, id: number | null) {
   const h = id ? (db.prepare('SELECT id, titulo FROM mapa_handouts WHERE id = ? AND campanha_id = ?').get(id, c.id) as { id: number; titulo: string } | undefined) : undefined;
   return h ? { id: h.id, titulo: h.titulo, url: `/api/m/${c.id}/handout-imagem/${h.id}` } : null;
@@ -397,12 +421,29 @@ async function montarEstado(c: Campanha, userId: string) {
       cortina: !!m.cortina,
       gif: /\.gif$/i.test(m.imagem ?? ''),
     },
-    handout: handoutDe(c, m.handout_id),
+    // O handout aberto só chega a quem o mestre escolheu (ou à mesa toda).
+    handout: (() => {
+      const para = paraDoHandout(m);
+      if (!souMestre && para && !para.includes(userId)) return null;
+      const h = handoutDe(c, m.handout_id);
+      return h ? { ...h, para } : null;
+    })(),
     livro: (() => {
       const l = infoLivro(c);
       return l ? { tamanho: l.tamanho, url: `/api/m/${c.id}/livro?v=${l.versao}` } : null;
     })(),
-    handouts: (db.prepare('SELECT id FROM mapa_handouts WHERE campanha_id = ? ORDER BY id DESC').all(c.id) as { id: number }[]).map((h) => handoutDe(c, h.id)),
+    // Mestre: todos, com quem recebeu cada um. Jogador: o histórico do que ele recebeu nesta campanha.
+    handouts: souMestre
+      ? (db.prepare('SELECT id FROM mapa_handouts WHERE campanha_id = ? ORDER BY id DESC').all(c.id) as { id: number }[]).map((h) => ({ ...handoutDe(c, h.id)!, para: quemRecebeu(h.id) }))
+      : (db.prepare('SELECT h.id, e.recebido_em FROM handout_entregas e JOIN mapa_handouts h ON h.id = e.handout_id WHERE e.campanha_id = ? AND e.user_id = ? ORDER BY e.recebido_em DESC, h.id DESC').all(c.id, userId) as { id: number; recebido_em: number }[])
+        .map((h) => ({ ...handoutDe(c, h.id)!, recebido: h.recebido_em })),
+    // Quem pode receber handout: os jogadores da campanha (o mestre escolhe entre eles).
+    jogadoresCampanha: souMestre
+      ? await Promise.all(idsJogadores(c.id).map(async (u) => {
+        const f = fichaDe(c, u), q = await quem(c.guild_id, u);
+        return { id: u, nome: q.nome, personagem: f ? String(f.nome) : null };
+      }))
+      : [],
     musica: souMestre ? musicaDaMesa(c) : null,
     notas: {
       minha: { texto: notaMinha?.texto ?? '', em: notaMinha?.atualizado_em ?? 0 },
@@ -507,6 +548,12 @@ async function autorDe(c: Campanha, userId: string) {
   if (c.mestre_id === userId) return `🐉 ${nome} (mestre)`;
   const personagem = fichaDe(c, userId)?.nome;
   return personagem ? `${personagem} (${nome})` : nome;
+}
+/** Linha do chat ao abrir um handout. Só para alguns: diz para quem, sem o título (o resto da mesa não fica sabendo do conteúdo). */
+async function avisoDeHandout(c: Campanha, para: string[] | null, titulo: string) {
+  if (!para) return `📜 Mostrou à mesa: ${titulo}`;
+  const nomes = await Promise.all(para.map(async (u) => String(fichaDe(c, u)?.nome ?? (await quem(c.guild_id, u)).nome)));
+  return `📜 Entregou um handout a ${nomes.join(', ')}.`;
 }
 
 // ---------- Espelho no Discord (webhook com o nome e a foto de quem fala) ----------
@@ -912,8 +959,7 @@ function mesaDe(c: Campanha, userId: string, souMestre: boolean): Mesa {
     },
     mostrarHandout: (id) => {
       if (id && !db.prepare('SELECT 1 FROM mapa_handouts WHERE id = ? AND campanha_id = ?').get(id, c.id)) return false;
-      mapaDe(c.id);
-      db.prepare('UPDATE mapas SET handout_id = ? WHERE campanha_id = ?').run(id, c.id);
+      entregarHandout(c, id, null);
       return true;
     },
     criarCriatura: (v) => criarCriatura(c, v),
@@ -1138,7 +1184,8 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const imgHandout = acao.match(/^handout-imagem\/(\d+)$/);
     if (imgHandout) {
       const h = db.prepare('SELECT imagem FROM mapa_handouts WHERE id = ? AND campanha_id = ?').get(Number(imgHandout[1]), c.id) as { imagem: string } | undefined;
-      return servirImagem(res, h?.imagem);
+      // Só o mestre e quem recebeu o handout veem a imagem.
+      return servirImagem(res, souMestre || recebeu(Number(imgHandout[1]), userId) ? h?.imagem : undefined);
     }
     const somArquivo = acao.match(/^som-arquivo\/(\d+)$/);
     if (somArquivo) {
@@ -1809,9 +1856,9 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const arquivo = salvarImagem(dados, `ho-${c.id}`);
     if (!arquivo) return json(res, 415, { erro: 'Use uma imagem PNG, JPG, WEBP ou GIF.' });
     const id = Number(db.prepare('INSERT INTO mapa_handouts (campanha_id, titulo, imagem, criada_em) VALUES (?, ?, ?, ?)').run(c.id, titulo, arquivo, Date.now()).lastInsertRowid);
-    mapaDe(c.id);
-    db.prepare('UPDATE mapas SET handout_id = ? WHERE campanha_id = ?').run(id, c.id);
-    gravarChat(c, userId, await autorDe(c, userId), 'msg', `📜 Mostrou à mesa: ${titulo}`, null, false);
+    const para = String(url.searchParams.get('para') ?? '').split(',').filter(Boolean);
+    const foi = entregarHandout(c, id, para);
+    gravarChat(c, userId, await autorDe(c, userId), 'msg', await avisoDeHandout(c, para.length ? foi : null, titulo), null, false);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true, id });
   }
@@ -2091,9 +2138,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   // ---------- Handouts ----------
   if (acao === 'handout/mostrar') {
     const id = b.id ? Number(b.id) : null;
-    if (id && !db.prepare('SELECT 1 FROM mapa_handouts WHERE id = ? AND campanha_id = ?').get(id, c.id)) return json(res, 404, { erro: 'Handout não encontrado.' });
-    mapaDe(c.id);
-    db.prepare('UPDATE mapas SET handout_id = ? WHERE campanha_id = ?').run(id, c.id);
+    const h = id ? (db.prepare('SELECT titulo FROM mapa_handouts WHERE id = ? AND campanha_id = ?').get(id, c.id) as { titulo: string } | undefined) : undefined;
+    if (id && !h) return json(res, 404, { erro: 'Handout não encontrado.' });
+    const para = Array.isArray(b.para) ? b.para.map(String) : [];
+    const foi = entregarHandout(c, id, para);
+    if (h) gravarChat(c, userId, await autorDe(c, userId), 'msg', await avisoDeHandout(c, para.length ? foi : null, h.titulo), null, false);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }
@@ -2103,7 +2152,8 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     if (!h) return json(res, 404, { erro: 'Handout não encontrado.' });
     apagarImagem(h.imagem);
     db.prepare('DELETE FROM mapa_handouts WHERE id = ?').run(h.id);
-    db.prepare('UPDATE mapas SET handout_id = NULL WHERE campanha_id = ? AND handout_id = ?').run(c.id, h.id);
+    db.prepare('DELETE FROM handout_entregas WHERE handout_id = ?').run(h.id);
+    db.prepare('UPDATE mapas SET handout_id = NULL, handout_para = NULL WHERE campanha_id = ? AND handout_id = ?').run(c.id, h.id);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }
@@ -2268,6 +2318,7 @@ export function apagarMapa(campanhaId: number) {
   db.prepare('DELETE FROM mapa_cenas WHERE campanha_id = ?').run(campanhaId);
   for (const h of db.prepare('SELECT imagem FROM mapa_handouts WHERE campanha_id = ?').all(campanhaId) as { imagem: string }[]) apagarImagem(h.imagem);
   db.prepare('DELETE FROM mapa_handouts WHERE campanha_id = ?').run(campanhaId);
+  db.prepare('DELETE FROM handout_entregas WHERE campanha_id = ?').run(campanhaId);
   db.prepare('DELETE FROM campanha_inventario WHERE campanha_id = ?').run(campanhaId);
   db.prepare('DELETE FROM campanha_sessoes WHERE campanha_id = ?').run(campanhaId);
   db.prepare('DELETE FROM campanha_criaturas WHERE campanha_id = ?').run(campanhaId);

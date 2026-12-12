@@ -399,6 +399,21 @@ $('nova-cena').onclick = () => {
 
 // ---------- Imersão: música, handouts e ping ----------
 let handoutVisto = null;
+// Para quem o mestre vai mostrar o próximo handout: vazio = a mesa toda.
+const handoutPara = new Set();
+const nomeJogadorHo = (j) => j.personagem ? `${j.personagem} (${j.nome})` : j.nome;
+function chipsHandoutPara() {
+  const box = $('handout-para'), jog = estado.jogadoresCampanha || [];
+  for (const u of [...handoutPara]) if (!jog.some((j) => j.id === u)) handoutPara.delete(u);
+  box.hidden = !estado.voce.mestre || !jog.length;
+  box.textContent = '';
+  if (box.hidden) return;
+  box.append(el('small', 'mudo', 'Mostrar para:'));
+  const chip = (txt, sel, fn, dica) => { const b = el('button', 'chip-magia' + (sel ? ' sel' : ''), txt); b.type = 'button'; b.title = dica; b.onclick = fn; box.append(b); };
+  chip('👥 Todos', !handoutPara.size, () => { handoutPara.clear(); chipsHandoutPara(); }, 'A mesa toda vê o handout');
+  for (const j of jog) chip(nomeJogadorHo(j), handoutPara.has(j.id), () => { handoutPara.has(j.id) ? handoutPara.delete(j.id) : handoutPara.add(j.id); chipsHandoutPara(); }, 'Só quem estiver marcado recebe o handout');
+}
+const dataHo = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const pings = [];
 function abrirHandout(h) {
   $('mh-titulo').textContent = '📜 ' + h.titulo;
@@ -412,17 +427,24 @@ function painelImersao() {
   if (h && h.id !== handoutVisto) { handoutVisto = h.id; if (!mestre) abrirHandout(h); }
   if (!h) handoutVisto = null;
   $('painel-handouts').hidden = !mestre && !estado.handouts.length;
+  $('painel-handouts').querySelector('h2').textContent = mestre ? 'Handouts' : '📜 Handouts que você recebeu';
+  chipsHandoutPara();
   $('linha-novo-handout').hidden = !mestre;
   const lista = $('handouts'); lista.textContent = '';
   for (const ho of estado.handouts) {
     const naTela = !!(h && h.id === ho.id);
     const d = el('div', 'item' + (naTela ? ' sel' : ''));
-    const info = el('div'); info.style.flex = '1'; info.append(el('div', 'nome', '📜 ' + ho.titulo), el('small', '', naTela ? 'na tela da mesa agora' : 'clique para ver'));
+    const jog = estado.jogadoresCampanha || [];
+    const quem = mestre ? (ho.para || []).map((u) => { const j = jog.find((x) => x.id === u); return j ? (j.personagem || j.nome) : null; }).filter(Boolean) : [];
+    const sub = mestre
+      ? (naTela ? (h.para ? 'na tela de ' + h.para.map((u) => { const j = jog.find((x) => x.id === u); return j ? (j.personagem || j.nome) : '?'; }).join(', ') : 'na tela da mesa agora') : quem.length ? 'recebido por ' + quem.join(', ') : 'ninguém recebeu ainda')
+      : (naTela ? 'aberto agora · ' : '') + (ho.recebido ? 'recebido em ' + dataHo(ho.recebido) : 'clique para ver');
+    const info = el('div'); info.style.flex = '1'; info.append(el('div', 'nome', '📜 ' + ho.titulo), el('small', '', sub));
     d.append(info); d.onclick = () => abrirHandout(ho);
     if (mestre) {
       const mostrar = el('button', 'btn-redondo', naTela ? '🙈' : '📢');
-      mostrar.title = naTela ? 'Tirar da tela da mesa' : 'Mostrar à mesa';
-      mostrar.onclick = (e) => { e.stopPropagation(); post('handout/mostrar', { id: naTela ? null : ho.id }).catch(() => {}); };
+      mostrar.title = naTela ? 'Tirar da tela' : handoutPara.size ? 'Mostrar para os marcados em "Mostrar para"' : 'Mostrar à mesa';
+      mostrar.onclick = (e) => { e.stopPropagation(); post('handout/mostrar', { id: naTela ? null : ho.id, para: [...handoutPara] }).catch(() => {}); };
       const apagar = el('button', 'btn-redondo', '🗑️'); apagar.title = 'Apagar (clique duas vezes)';
       apagar.onclick = (e) => {
         e.stopPropagation();
@@ -462,8 +484,8 @@ $('handout-arquivo').onchange = async (e) => {
   try {
     const { blob } = await prepararImagem(f);
     const titulo = $('handout-titulo').value.trim() || f.name.replace(/\.[^.]+$/, '');
-    await post('handout?titulo=' + encodeURIComponent(titulo), undefined, { headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
-    $('handout-titulo').value = ''; aviso('Handout na tela da mesa!', 'ok');
+    await post('handout?titulo=' + encodeURIComponent(titulo) + (handoutPara.size ? '&para=' + [...handoutPara].join(',') : ''), undefined, { headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+    $('handout-titulo').value = ''; aviso(handoutPara.size ? 'Handout entregue a quem você marcou!' : 'Handout na tela da mesa!', 'ok');
   } catch (err) { if (err && err.message && !/^(Não deu|Só o|Use uma|Imagem)/.test(err.message)) mostrarErro(err.message); }
 };
 

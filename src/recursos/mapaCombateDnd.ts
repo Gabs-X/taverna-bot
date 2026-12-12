@@ -3,7 +3,7 @@
 // expulsar mortos-vivos; e a contagem das rodadas dos efeitos no turno de cada peça.
 import { db } from '../db.ts';
 import {
-  danoComRD, dvMaximoDaExpulsao, EFEITO_DND, lerDecisivo, lerRD, limparMods, multiplicarDano, resolverAtaqueDnd, resolverExpulsao, rodadasDeFuria, somarEfeitos,
+  danoComRD, dvMaximoDaExpulsao, EFEITO_DND, SEM_DEBUFF_AUTOMATICO, lerDecisivo, lerRD, limparMods, multiplicarDano, resolverAtaqueDnd, resolverExpulsao, rodadasDeFuria, somarEfeitos,
   type ModsEfeito,
 } from '../lib/combateDnd.ts';
 import { d20Natural } from '../lib/combate.ts';
@@ -108,14 +108,14 @@ export async function tratarCombateDnd(ctx: CtxCombate, acao: string, b: Record<
   return ok();
 }
 
-/** Tira um efeito; a Fúria que acaba deixa o bárbaro fatigado (até a Fúria incansável, no 17º). */
+/** Tira um efeito; pela regra do livro, a Fúria que acaba deixa o bárbaro fatigado (até a Fúria incansável, no 17º). */
 async function encerrarEfeito(ctx: CtxCombate, id: number) {
   const e = db.prepare('SELECT * FROM peca_efeitos WHERE id = ? AND campanha_id = ?').get(id, ctx.c.id) as { peca_id: number; efeito: string; nome: string; icone: string } | undefined;
   if (!e) return;
   db.prepare('DELETE FROM peca_efeitos WHERE id = ?').run(id);
   const p = ctx.peca(e.peca_id);
   let fim = `⏳ ${e.icone} ${e.nome} de ${p?.nome ?? 'alguém'} acabou.`;
-  if (/^furia/.test(e.efeito) && p?.user_id) {
+  if (!SEM_DEBUFF_AUTOMATICO && /^furia/.test(e.efeito) && p?.user_id) {
     const f = ctx.ficha(p.user_id);
     if (!(classeDe(f) === 'barbaro' && Number(f?.nivel) >= 17)) {
       const fat = EFEITO_DND.get('fatigado')!;
@@ -143,7 +143,7 @@ async function furia(ctx: CtxCombate): Promise<Resposta> {
   const nivel = Number(f.nivel) || 1, d = detalhesDe(f), usos = obj(d.usos);
   const max = 1 + Math.floor(nivel / 4), feitos = Number(usos.furia) || 0;
   if (feitos >= max) return erro(400, `Você já usou as ${max} fúrias de hoje. Elas voltam no descanso.`);
-  if (efeitosDaPeca(ctx, p.id).some((e) => e.efeito === 'fatigado')) return erro(400, 'Fatigado não entra em fúria.');
+  if (!SEM_DEBUFF_AUTOMATICO && efeitosDaPeca(ctx, p.id).some((e) => e.efeito === 'fatigado')) return erro(400, 'Fatigado não entra em fúria.');
   const tipo = EFEITO_DND.get(nivel >= 20 ? 'furia-poderosa' : nivel >= 11 ? 'furia-maior' : 'furia')!;
   const bonusCon = Number(tipo.mods.constituicao) || 4;
   const rodadas = Math.max(1, rodadasDeFuria(Number(f.constituicao) || 10, bonusCon));
@@ -210,7 +210,7 @@ async function atacar(ctx: CtxCombate, b: Record<string, unknown>): Promise<Resp
   const def = defesasDe(ctx, alvo), mAlvo = modsDaPeca(ctx, alvo.id);
   let ca: number | null = null, comoCA = '';
   if (def) {
-    const semDes = !!(mAlvo.perdeDes || o.surpreso);
+    const semDes = !!((mAlvo.perdeDes && !SEM_DEBUFF_AUTOMATICO) || o.surpreso);
     const desDoAlvo = def.surpresa !== null ? def.ca - def.surpresa : 0;
     if (o.toque) { ca = (def.toque ?? def.ca) - (semDes ? Math.max(0, desDoAlvo) : 0); comoCA = 'toque'; }
     else if (semDes) { ca = def.surpresa ?? def.ca; comoCA = 'desprevenido'; }
@@ -249,7 +249,7 @@ async function atacar(ctx: CtxCombate, b: Record<string, unknown>): Promise<Resp
     const depois = ctx.peca(alvo.id);
     if (depois && ((depois.pv !== null && depois.pv <= 0 && !depois.user_id) || (depois.user_id && Number(ctx.ficha(depois.user_id)?.pv_atual) <= 0))) { linhas.push(`☠️ ${alvo.nome} caiu!`); break; }
   }
-  if (o.investida && pecaId) {
+  if (o.investida && pecaId && !SEM_DEBUFF_AUTOMATICO) {
     const inv = EFEITO_DND.get('investida')!;
     novoEfeito(ctx.c.id, pecaId, { efeito: inv.id, nome: inv.nome, icone: inv.icone, mods: { ca: -2 }, nota: inv.nota, rodadas: null });
   }

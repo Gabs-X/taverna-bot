@@ -121,7 +121,11 @@ test('talentos lidos do livro e detalhes da ficha limpos', async () => {
   assert.deepEqual(d.moedas, { pc: 0, pp: 0, po: 30, pl: 0 });
   assert.equal(d.identidade.tendencia, 'Leal e Bom');
   assert.equal(d.identidade.lixo, undefined);
-  assert.deepEqual(d.armas, [{ arma: 'espada-longa', nome: '', bonus: 5, obra: true, notas: '', dano: '', decisivo: '', extra: '', secundaria: false }]);
+  assert.deepEqual(d.armas, [{ arma: 'espada-longa', nome: '', bonus: 5, obra: true, notas: '', atqExtra: 0, danoExtra: 0, dano: '', decisivo: '', extra: '', secundaria: false }]);
+  // Arma própria: guarda nome, descrição, acerto, dano, alcance, tipo e os atributos que somam.
+  const propria = JSON.parse(validarDetalhes({ armas: [{ arma: 'propria', nome: 'Lâmina do Crepúsculo', notas: 'Brilha perto de mortos-vivos', atqExtra: 3, danoExtra: 99, dano: '2d6', decisivo: '19-20/x2', distancia: 12, tipoDano: 'Cortante', atr: 'destreza', atrDano: 'hack' }] })).armas[0];
+  assert.deepEqual([propria.nome, propria.notas, propria.atqExtra, propria.danoExtra, propria.dano, propria.decisivo, propria.distancia, propria.tipoDano, propria.atr, propria.atrDano],
+    ['Lâmina do Crepúsculo', 'Brilha perto de mortos-vivos', 3, 30, '2d6', '19-20/x2', 12, 'Cortante', 'destreza', 'forca']);
   assert.equal(d.itens[0].peso, 5);
   assert.equal(d.campoEstranho, undefined);
   assert.throws(() => validarDetalhes('{quebrado'));

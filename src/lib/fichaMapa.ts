@@ -83,7 +83,15 @@ export function validarDetalhes(entrada: unknown) {
     moedas: { pc: int(mo.pc, 0, 9_999_999), pp: int(mo.pp, 0, 9_999_999), po: int(mo.po, 0, 9_999_999), pl: int(mo.pl, 0, 9_999_999) },
     // Armas da tabela ou naturais (mordida, garra: dano e decisivo escritos), com dano extra que não multiplica no crítico (1d6 de fogo).
     armas: arr(d.armas, 10).map((a) => ({
-      arma: str(a.arma, 40), nome: str(a.nome, 40), bonus: int(a.bonus, 0, 5), obra: !!a.obra, notas: str(a.notas, 80),
+      arma: str(a.arma, 40), nome: str(a.nome, 40), bonus: int(a.bonus, 0, 5), obra: !!a.obra, notas: str(a.notas, 200),
+      // Ajuste fino no ataque e no dano (regra da casa, item) e, na arma própria, o acerto e o bônus de dano.
+      atqExtra: int(a.atqExtra, -20, 30), danoExtra: int(a.danoExtra, -20, 30),
+      // Arma própria (criada pelo jogador): alcance, tipo de dano e os atributos que somam no acerto e no dano.
+      ...(str(a.arma, 40) === 'propria' ? {
+        distancia: int(a.distancia, 0, 300), tipoDano: str(a.tipoDano, 30),
+        atr: ['forca', 'destreza', 'nenhum'].includes(String(a.atr)) ? String(a.atr) : 'forca',
+        atrDano: ['forca', 'forca15', 'nenhum'].includes(String(a.atrDano)) ? String(a.atrDano) : 'forca',
+      } : {}),
       dano: DANO.test(str(a.dano, 20).replace(/\s/g, '')) ? str(a.dano, 20).replace(/\s/g, '').toLowerCase() : '',
       decisivo: /^(\d{1,2}-20\/)?x\d$/i.test(str(a.decisivo, 12)) ? str(a.decisivo, 12) : '',
       extra: DANO.test(str(a.extra, 20).replace(/\s/g, '').replace(/[a-zà-ú]+$/i, '')) ? str(a.extra, 30) : '',

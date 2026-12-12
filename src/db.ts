@@ -824,6 +824,24 @@ const MIGRACOES: (() => void)[] = [
       CREATE INDEX IF NOT EXISTS mestre_criaturas_dono ON mestre_criaturas (dono_id, sistema);
     `);
   },
+  // 40: handouts para quem o mestre escolher. handout_entregas guarda quem recebeu cada handout (o histórico de cada
+  // jogador); mapas.handout_para, para quem está aberto agora (JSON com os ids; NULL = a mesa toda).
+  // Os handouts que já existiam foram mostrados à mesa toda: ficam entregues a todos os jogadores da campanha.
+  () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS handout_entregas (
+        handout_id  INTEGER NOT NULL,
+        campanha_id INTEGER NOT NULL,
+        user_id     TEXT NOT NULL,
+        recebido_em INTEGER NOT NULL,
+        PRIMARY KEY (handout_id, user_id)
+      );
+      CREATE INDEX IF NOT EXISTS handout_entregas_jogador ON handout_entregas (campanha_id, user_id);
+      ALTER TABLE mapas ADD COLUMN handout_para TEXT;
+      INSERT OR IGNORE INTO handout_entregas (handout_id, campanha_id, user_id, recebido_em)
+        SELECT h.id, h.campanha_id, cp.user_id, h.criada_em FROM mapa_handouts h JOIN campanha_personagens cp ON cp.campanha_id = h.campanha_id;
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

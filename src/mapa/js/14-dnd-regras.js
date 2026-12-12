@@ -101,6 +101,13 @@ const PROF_RACA = { elfo: ['espada-longa', 'sabre', 'arco-longo', 'arco-longo-co
  * pesam na carga (só os itens da mochila pesam). Para voltar à regra do livro, troque para false.
  */
 const SEM_PENALIDADE_EQUIP = true;
+/**
+ * Regra da casa: nenhum debuff entra sozinho. A carga não reduz o deslocamento, não limita a Destreza nem tira das
+ * perícias; as condições não tiram a Destreza da CA por conta própria (desprevenido só quando quem ataca marca);
+ * o 2º ataque natural não vira secundário (−5) sozinho; fatigado não impede investida. Para voltar ao livro: false.
+ * (No servidor, a mesma regra está em SEM_DEBUFF_AUTOMATICO de src/lib/combateDnd.ts.)
+ */
+const SEM_DEBUFF_AUTOMATICO = true;
 /** O personagem sabe usar a arma? (classe, raça e os talentos Usar Arma Comum / Exótica.) */
 function sabeUsarArma(g, a) {
   if (SEM_PENALIDADE_EQUIP || a.id === 'desarmado') return true;

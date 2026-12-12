@@ -196,9 +196,10 @@ function calcularDnd(g, ef) {
   const peso = Math.round(((SEM_PENALIDADE_EQUIP ? 0 : armX.peso + escX.peso + pesoArmas) + pesoItens) * 10) / 10;
   const limites = limitesDeCarga(atr.forca || 10, pequeno);
   const carga = peso <= limites[0] ? 'leve' : peso <= limites[1] ? 'media' : peso <= limites[2] ? 'pesada' : 'acima';
-  const cargaDes = carga === 'media' ? 3 : carga === 'leve' ? 99 : 1, cargaPen = carga === 'media' ? -3 : carga === 'leve' ? 0 : -6;
+  const cargaLeve = SEM_DEBUFF_AUTOMATICO || carga === 'leve';
+  const cargaDes = cargaLeve ? 99 : carga === 'media' ? 3 : 1, cargaPen = cargaLeve ? 0 : carga === 'media' ? -3 : -6;
   // Atordoado, cego, desprevenido...: perde o bônus de Destreza (a penalidade fica).
-  const desNaCA = Math.min(md('destreza'), SEM_PENALIDADE_EQUIP ? 99 : arm.maxDes, cargaDes, ef.perdeDes ? 0 : 99);
+  const desNaCA = Math.min(md('destreza'), SEM_PENALIDADE_EQUIP ? 99 : arm.maxDes, cargaDes, ef.perdeDes && !SEM_DEBUFF_AUTOMATICO ? 0 : 99);
   const penalidade = Math.min(SEM_PENALIDADE_EQUIP ? 0 : armX.pen + escX.pen, cargaPen);
 
   // Classe de Armadura, com as partes (tabela 8-6).
@@ -221,10 +222,10 @@ function calcularDnd(g, ef) {
 
   // Deslocamento: armadura média/pesada ou carga média/pesada reduzem (anão não); bárbaro e monge somam.
   const base = parseFloat(String(r ? r.desl : '9').replace(',', '.')) || 9;
-  const lento = ((!SEM_PENALIDADE_EQUIP && (arm.tipo === 'media' || arm.tipo === 'pesada')) || carga !== 'leve') && g.raca !== 'anao';
+  const lento = ((!SEM_PENALIDADE_EQUIP && (arm.tipo === 'media' || arm.tipo === 'pesada')) || !cargaLeve) && g.raca !== 'anao';
   let desloc = lento ? (base >= 9 ? 6 : 4.5) : base;
-  if (g.classe === 'barbaro' && arm.tipo !== 'pesada' && carga !== 'pesada' && carga !== 'acima') desloc += 3;
-  if (monge && carga === 'leve') desloc += 3 * Math.floor(n / 3);
+  if (g.classe === 'barbaro' && (SEM_DEBUFF_AUTOMATICO || (arm.tipo !== 'pesada' && carga !== 'pesada' && carga !== 'acima'))) desloc += 3;
+  if (monge && cargaLeve) desloc += 3 * Math.floor(n / 3);
   desloc += Number(ef.desloc) || 0;
   // PV a mais enquanto a Constituição está alta (Fúria, Vigor do Urso): 1 por nível a cada +1 no modificador.
   const pvEfeito = cl ? n * (md('constituicao') - modDnd(atrSemEfeito.constituicao || 10)) : 0;
@@ -269,6 +270,7 @@ function calcularDnd(g, ef) {
 /** Bônus de ataque (com os ataques extras do bônus base alto), dano e decisivo de uma arma. */
 function ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef }) {
   ef = ef || {};
+  if (x.arma === 'propria') return ataqueProprio(x, { bba, md, pequeno, ef });
   // Armas naturais (mordida, garra de licantropo ou de forma selvagem): dano e decisivo escritos na ficha.
   const a = x.arma === 'natural'
     ? { id: 'natural-' + chaveClasse(x.nome || 'ataque').replace(/\s+/g, '-'), nome: x.nome || 'Ataque natural', grupo: 'natural', uso: 'natural', danoP: x.dano || '1d4', danoM: x.dano || '1d4', decisivo: x.decisivo || 'x2', distancia: 0, peso: 0, tipo: 'Natural' + (x.secundaria ? ' (secundário)' : '') }
@@ -299,6 +301,30 @@ function ataqueDnd(g, x, { bba, md, pequeno, n, halfling, ef }) {
   return {
     id: a.id, nome: (x.nome || a.nome) + (magia ? ` +${magia}` : x.obra ? ' (obra-prima)' : ''), base: a, atq, sequencia: seq.map(sinal).join('/'), seqNumeros: seq,
     dano: dado === '—' ? '—' : dado + (danoMod ? sinal(danoMod) : '') + (x.extra ? ' + ' + x.extra : ''), dadoDano: dado, danoMod, extra: x.extra || '', decisivo, distancia: a.distancia, tipo: a.tipo, sabe, perto, natural, duasMaos: duasMaos(a), notas: x.notas || '',
+  };
+}
+/** Atributo que a arma própria soma no ataque e no dano. */
+const ATR_ARMA_PROPRIA = { forca: 'Força', destreza: 'Destreza', nenhum: 'nenhum' };
+const DANO_ARMA_PROPRIA = { forca: 'Força', forca15: 'Força ×1,5 (duas mãos)', nenhum: 'nenhum' };
+/**
+ * Arma criada pelo jogador (nome, descrição, acerto, dano, decisivo, alcance): ataque = bônus base + atributo
+ * escolhido + acerto da arma + efeitos; dano = dados da arma + atributo escolhido + bônus de dano.
+ */
+function ataqueProprio(x, { bba, md, pequeno, ef }) {
+  const perto = !x.distancia;
+  const atrAtq = x.atr === 'nenhum' ? 0 : md(x.atr === 'destreza' ? 'destreza' : x.atr === 'forca' ? 'forca' : perto ? 'forca' : 'destreza');
+  const atqEfeitos = (Number(ef.ataque) || 0) + (Number(perto ? ef.ataqueCorpo : ef.ataqueDist) || 0);
+  const atq = bba + atrAtq + (pequeno ? 1 : 0) + (Number(x.atqExtra) || 0) + atqEfeitos;
+  const seq = [atq]; for (let b = bba - 5; b > 0 && seq.length < 4; b -= 5) seq.push(atq - (bba - b));
+  const forca = md('forca');
+  const danoAtr = x.atrDano || (perto ? 'forca' : 'nenhum');
+  const danoMod = (danoAtr === 'forca' ? forca : danoAtr === 'forca15' ? (forca > 0 ? Math.floor(forca * 1.5) : forca) : 0) + (Number(x.danoExtra) || 0) + (Number(ef.dano) || 0);
+  const dado = x.dano || '1d6';
+  const base = { id: 'propria-' + chaveClasse(x.nome || 'arma').replace(/\s+/g, '-'), nome: x.nome || 'Arma própria', grupo: 'propria', uso: perto ? 'corpo' : 'distancia', danoP: dado, danoM: dado, decisivo: x.decisivo || 'x2', distancia: Number(x.distancia) || 0, peso: 0, tipo: x.tipoDano || 'Arma própria' };
+  return {
+    id: base.id, nome: base.nome, base, atq, sequencia: seq.map(sinal).join('/'), seqNumeros: seq,
+    dano: dado + (danoMod ? sinal(danoMod) : '') + (x.extra ? ' + ' + x.extra : ''), dadoDano: dado, danoMod, extra: x.extra || '', decisivo: base.decisivo, distancia: base.distancia, tipo: base.tipo,
+    sabe: true, perto, natural: false, propria: true, duasMaos: danoAtr === 'forca15', notas: x.notas || '',
   };
 }
 /** Sucesso Decisivo Aprimorado dobra a margem de ameaça: x2 vira 19-20, 19-20 vira 17-20, 18-20 vira 15-20. */

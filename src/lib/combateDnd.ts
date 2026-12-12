@@ -53,10 +53,18 @@ export type ModsEfeito = Partial<Record<
 export type Efeito = { id: string; nome: string; icone: string; mods: ModsEfeito; nota: string; tipo: 'condicao' | 'magia' | 'classe' };
 const E = (id: string, nome: string, icone: string, tipo: Efeito['tipo'], mods: ModsEfeito, nota = ''): Efeito => ({ id, nome, icone, mods, nota, tipo });
 
+/**
+ * Regra da casa: nenhum debuff entra sozinho. A Fúria não deixa fatigado ao acabar (nem fatigado impede a Fúria),
+ * a investida não tira 2 da CA de quem investiu e as condições não tiram a Destreza da CA do alvo por conta própria
+ * (desprevenido só quando quem ataca marca). O mestre ainda põe qualquer condição à mão. Para voltar ao livro: false.
+ * (Na página do mapa, a mesma regra está em SEM_DEBUFF_AUTOMATICO de src/mapa/js/14-dnd-regras.js.)
+ */
+export const SEM_DEBUFF_AUTOMATICO = true;
+
 /** Efeitos do Livro do Jogador (glossário de condições, magias de bônus e habilidades de classe). */
 export const EFEITOS_DND: Efeito[] = [
-  E('furia', 'Fúria', '😡', 'classe', { forca: 4, constituicao: 4, von: 2, ca: -2 }, 'Não usa perícias de concentração nem lança magias. Ao acabar: fatigado.'),
-  E('furia-maior', 'Fúria maior', '😡', 'classe', { forca: 6, constituicao: 6, von: 3, ca: -2 }, 'Ao acabar: fatigado (até a Fúria incansável).'),
+  E('furia', 'Fúria', '😡', 'classe', { forca: 4, constituicao: 4, von: 2, ca: -2 }, SEM_DEBUFF_AUTOMATICO ? 'Não usa perícias de concentração nem lança magias.' : 'Não usa perícias de concentração nem lança magias. Ao acabar: fatigado.'),
+  E('furia-maior', 'Fúria maior', '😡', 'classe', { forca: 6, constituicao: 6, von: 3, ca: -2 }, SEM_DEBUFF_AUTOMATICO ? '' : 'Ao acabar: fatigado (até a Fúria incansável).'),
   E('furia-poderosa', 'Fúria poderosa', '😡', 'classe', { forca: 8, constituicao: 8, von: 4, ca: -2 }),
   E('investida', 'Investida', '🏃', 'classe', { ataque: 2, ca: -2 }, '+2 no ataque da investida, −2 na CA até o próximo turno.'),
   E('defesa-total', 'Defesa total', '🛡️', 'classe', { ca: 4 }, 'Não ataca nesta rodada.'),

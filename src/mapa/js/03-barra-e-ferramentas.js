@@ -1,6 +1,7 @@
 // ---------- Barra de ícones (funções da mesa espalhadas pela tela) ----------
 const DOCK = [
-  { k: 'meu', ico: '🧙', nome: 'Meu personagem', secs: ['painel-meu'] },
+  // Os handouts recebidos também ficam embaixo do personagem (no celular, a aba Ficha abre esta gaveta).
+  { k: 'meu', ico: '🧙', nome: 'Meu personagem', secs: ['painel-meu', 'painel-handouts'], ver: () => !$('painel-meu').hidden },
   { k: 'cartas', ico: '🃏', nome: 'Cartas (C)', acao: () => abrirPrancheta(estado.voce.id), ver: () => estado.campanha.sistema === 'dh' && !!(minhaPeca() && minhaPeca().ficha) },
   { k: 'fichadnd', ico: '📜', nome: 'Ficha completa', acao: () => abrirFichaDnd(minhaPeca().id), ver: () => estado.campanha.sistema === 'dnd' && !!(minhaPeca() && minhaPeca().ficha) },
   { k: 'magias', ico: '✨', nome: 'Magias', acao: () => abrirGrimorio(estado.voce.id), ver: () => estado.campanha.sistema === 'dnd' && !!(minhaPeca() && ehConjuradorDnd(minhaPeca().ficha)) },
@@ -11,13 +12,13 @@ const DOCK = [
   { k: 'personagens', ico: '👥', nome: 'Personagens', secs: ['painel-personagens'] },
   { k: 'diario', ico: '📜', nome: 'Diário da campanha', secs: ['painel-diario'] },
   { k: 'pedir', ico: '🎶', nome: 'Pedir música ao mestre', secs: ['painel-pedir'] },
+  { k: 'handouts', ico: '🖼️', nome: 'Handouts', secs: ['painel-handouts'] },
   { sep: 'Mestre' },
   { k: 'mesa', ico: '🗺️', nome: 'Mesa: mapa, combate e livro', secs: ['painel-mestre', 'painel-livro'] },
   { k: 'cenarios', ico: '🏞️', nome: 'Cenários: biblioteca, histórico e prontos', secs: ['painel-cenarios'] },
   { k: 'cenas', ico: '🎬', nome: 'Cenas e névoa', secs: ['painel-cenas'] },
   { k: 'biblioteca', ico: '👹', nome: 'NPCs e inimigos', secs: ['painel-biblioteca'] },
   { k: 'musica', ico: '🎵', nome: 'Música da mesa', secs: ['painel-musica'] },
-  { k: 'handouts', ico: '🖼️', nome: 'Handouts', secs: ['painel-handouts'] },
   { k: 'efeitos', ico: '✨', nome: 'Efeitos de tela e sons', secs: ['painel-efeitos'] },
   { k: 'elementos', ico: '🧱', nome: 'Elementos e desenhos', secs: ['painel-elementos'] },
   { k: 'relogios', ico: '⏳', nome: 'Relógios de progresso', secs: ['painel-relogios'] },

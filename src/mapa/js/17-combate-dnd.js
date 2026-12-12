@@ -141,8 +141,8 @@ function desenharAtaqueDnd() {
   const arma = () => (usaFicha ? ataques[Number(sel.value)] : null);
   const total = ck('ad-total', 'Ataque total', 'Todos os ataques do bônus base alto (+6/+1...). Precisa da ação de rodada completa.');
   const flanq = ck('ad-flanq', 'Flanqueando (+2)', 'Um aliado do outro lado do alvo');
-  const fatigado = eu && efeitosDaPeca(eu.id).some((e) => e.efeito === 'fatigado' || e.efeito === 'exausto');
-  const inv = ck('ad-invest', 'Investida (+2, −2 CA)', 'Corre até o dobro do deslocamento em linha reta; só um ataque'); if (fatigado) { inv.disabled = true; inv.parentElement.title = 'Fatigado não faz investida'; }
+  const fatigado = !SEM_DEBUFF_AUTOMATICO && eu && efeitosDaPeca(eu.id).some((e) => e.efeito === 'fatigado' || e.efeito === 'exausto');
+  const inv = ck('ad-invest', SEM_DEBUFF_AUTOMATICO ? 'Investida (+2)' : 'Investida (+2, −2 CA)', 'Corre até o dobro do deslocamento em linha reta; só um ataque'); if (fatigado) { inv.disabled = true; inv.parentElement.title = 'Fatigado não faz investida'; }
   inv.onchange = () => { if (inv.checked) total.checked = false; };
   const surp = ck('ad-surpreso', 'Alvo desprevenido', 'O alvo perde a Destreza na CA (ainda não agiu, foi surpreendido...)');
   const toque = ck('ad-toque', 'Ataque de toque', 'Contra a CA de toque (magias de toque, rede...)');

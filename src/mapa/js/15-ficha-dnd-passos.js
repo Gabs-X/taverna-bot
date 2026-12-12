@@ -7,6 +7,7 @@ function armasDoGuia(p, calc) {
   const g = guiaDnd;
   p.append(el('div', 'rotulo-sec', 'Armas e ataques naturais (até 10)'));
   g.armas.forEach((x, i) => {
+    if (x.arma === 'propria') return linhaArmaPropria(p, x, i, calc.ataques.find((y) => y.propria && y.nome === (x.nome || 'Arma própria')));
     const natural = x.arma === 'natural', a = natural ? null : ARMA_DND.get(x.arma); if (!natural && !a) return;
     const atq = calc.ataques[g.classe === 'monge' && !g.armas.some((y) => y.arma === 'desarmado') ? i + 1 : i];
     const linha = el('div', 'arma-linha');
@@ -41,10 +42,11 @@ function armasDoGuia(p, calc) {
   const nb = el('button', 'btn sec', '+ 🐾'); nb.type = 'button'; nb.title = 'Adicionar ataque natural';
   nb.onclick = () => {
     if (!nn.value.trim() || !/^\d{1,2}d\d{1,3}([+-]\d+)?$/i.test(nd.value.trim())) return aviso('Escreva o nome e o dano do ataque natural (ex.: Mordida, 1d6).', 'erro', 3000);
-    g.armas.push({ arma: 'natural', nome: nn.value.trim(), dano: nd.value.trim().toLowerCase(), decisivo: nc.value, secundaria: g.armas.some((y) => y.arma === 'natural'), bonus: 0, obra: false, extra: '', notas: '' });
+    g.armas.push({ arma: 'natural', nome: nn.value.trim(), dano: nd.value.trim().toLowerCase(), decisivo: nc.value, secundaria: !SEM_DEBUFF_AUTOMATICO && g.armas.some((y) => y.arma === 'natural'), bonus: 0, obra: false, extra: '', notas: '' });
     desenharGuiaDnd();
   };
   nat.append(nn, nd, nc, nb); p.append(nat);
+  formArmaPropria(p, null);
   const s = el('select'); s.append(new Option('+ Adicionar arma…', ''));
   for (const grupo of ['simples', 'comum', 'exotica']) {
     const og = document.createElement('optgroup'); og.label = 'Armas ' + NOME_GRUPO_ARMA[grupo];
@@ -54,6 +56,55 @@ function armasDoGuia(p, calc) {
   s.onchange = () => { if (s.value) { g.armas.push({ arma: s.value, bonus: 0, obra: false, nome: '', notas: '' }); desenharGuiaDnd(); } };
   p.append(s);
   if (g.classe && !SEM_PENALIDADE_EQUIP) p.append(el('p', 'ajuda', '⚠️ = sua classe não sabe usar (−4 no ataque). O talento Usar Arma Comum/Exótica resolve.'));
+}
+
+// ---------- Armas próprias ----------
+/** Linha de uma arma criada pelo jogador, com editar e tirar. */
+function linhaArmaPropria(p, x, i, atq) {
+  const g = guiaDnd, linha = el('div', 'arma-linha');
+  linha.append(el('b', '', '⚒️ ' + (x.nome || 'Arma própria')), el('small', '', atq ? ` ${atq.sequencia} · ${atq.dano} · ${atq.decisivo}${x.distancia ? ' · ' + x.distancia + ' m' : ''}${x.tipoDano ? ' · ' + x.tipoDano : ''}` : ''));
+  if (x.notas) linha.append(el('small', 'mudo', ' · ' + x.notas));
+  const ed = el('button', 'btn sec', '✏️'); ed.type = 'button'; ed.title = 'Editar esta arma'; ed.onclick = () => { g._editArma = i; desenharGuiaDnd(); };
+  const tirar = el('button', 'btn sec', '✕'); tirar.type = 'button'; tirar.onclick = () => { g.armas.splice(i, 1); g._editArma = null; desenharGuiaDnd(); };
+  linha.append(ed, tirar); p.append(linha);
+  if (g._editArma === i) formArmaPropria(p, i);
+}
+/** Formulário de arma própria: nome, descrição, acerto, dano, decisivo, alcance, tipo e o atributo que soma. i: editando a arma i. */
+function formArmaPropria(p, i) {
+  const g = guiaDnd, x = i === null ? {} : g.armas[i];
+  if (i === null && (g.armas.length >= 10 || g._editArma !== undefined && g._editArma !== null)) return;
+  const box = el(i === null ? 'details' : 'div', 'arma-propria');
+  if (i === null) box.append(el('summary', '', '⚒️ Criar arma própria (nome, descrição, acerto, dano…)'));
+  const campo = (rot, inp) => { const l = el('label', 'campo-arma'); l.append(el('small', '', rot), inp); box.append(l); return inp; };
+  const txt = (v, max, ph) => { const n = el('input'); n.type = 'text'; n.maxLength = max; n.placeholder = ph; n.value = v || ''; return n; };
+  const numero = (v, min, max) => { const n = el('input'); n.type = 'number'; n.min = min; n.max = max; n.value = String(Number(v) || 0); return n; };
+  const sel = (op, v) => { const s = el('select'); for (const [k, t] of Object.entries(op)) s.append(new Option(t, k)); s.value = v; return s; };
+  const nome = campo('Nome', txt(x.nome, 40, 'Lâmina do Crepúsculo'));
+  const desc = campo('Descrição', txt(x.notas, 200, 'Forjada nas montanhas, brilha perto de mortos-vivos'));
+  const tipo = campo('Tipo de dano', txt(x.tipoDano, 30, 'Cortante, fogo…'));
+  const dist = campo('Alcance (m, 0 = corpo a corpo)', numero(x.distancia, 0, 300));
+  const atr = campo('Soma no acerto', sel(ATR_ARMA_PROPRIA, x.atr || 'forca'));
+  const acerto = campo('Bônus de acerto', numero(x.atqExtra, -20, 30));
+  const dano = campo('Dano (dados)', txt(x.dano, 20, '1d8 ou 2d6'));
+  const atrDano = campo('Soma no dano', sel(DANO_ARMA_PROPRIA, x.atrDano || 'forca'));
+  const bDano = campo('Bônus de dano', numero(x.danoExtra, -20, 30));
+  const dec = campo('Decisivo', txt(x.decisivo || 'x2', 12, 'x2, 19-20/x2'));
+  const extra = campo('Dano extra (não multiplica)', txt(x.extra, 30, '1d6 fogo'));
+  dist.onchange = () => { if (Number(dist.value) > 0 && atr.value === 'forca' && i === null) { atr.value = 'destreza'; atrDano.value = 'nenhum'; } };
+  const ok = el('button', 'btn', i === null ? '+ Adicionar arma' : '💾 Salvar arma'); ok.type = 'button';
+  ok.onclick = () => {
+    const d = dano.value.replace(/\s/g, '').toLowerCase(), dc = dec.value.trim().toLowerCase();
+    if (!nome.value.trim()) return aviso('Dê um nome à arma.', 'erro', 2500);
+    if (!/^(\d{1,2}d\d{1,3}|\d{1,3})([+-](\d{1,2}d\d{1,3}|\d{1,3}))*$/.test(d)) return aviso('Dano inválido: use algo como 1d8, 2d6 ou 1d10+1d4.', 'erro', 3000);
+    if (!/^(\d{1,2}-20\/)?x\d$/.test(dc)) return aviso('Decisivo inválido: use x2, x3 ou 19-20/x2.', 'erro', 3000);
+    const lim = (n) => Math.max(-20, Math.min(30, Math.round(Number(n.value)) || 0));
+    const nova = { arma: 'propria', nome: nome.value.trim(), notas: desc.value.trim(), tipoDano: tipo.value.trim(), distancia: Math.max(0, Math.min(300, Math.round(Number(dist.value)) || 0)), atr: atr.value, atqExtra: lim(acerto), dano: d, atrDano: atrDano.value, danoExtra: lim(bDano), decisivo: dc, extra: extra.value.trim(), bonus: 0, obra: false };
+    if (i === null) g.armas.push(nova); else g.armas[i] = nova;
+    g._editArma = null; desenharGuiaDnd();
+  };
+  box.append(ok);
+  if (i !== null) { const c = el('button', 'btn sec', 'Cancelar'); c.type = 'button'; c.onclick = () => { g._editArma = null; desenharGuiaDnd(); }; box.append(c); }
+  p.append(box);
 }
 
 // ---------- Talentos ----------
@@ -151,7 +202,7 @@ function escolherParaTalento(t, tipo) {
 
 function passoItensDnd(p, calc) {
   const g = guiaDnd;
-  tituloPasso(p, 'Itens e dinheiro', `${SEM_PENALIDADE_EQUIP ? "Armas e armadura não pesam (regra da mesa). " : ""}O peso entra na carga (Força ${calc.atr.forca || 10}): até ${calc.limites[0]} kg é leve, até ${calc.limites[1]} kg média, até ${calc.limites[2]} kg pesada. Carga média e pesada reduzem o deslocamento, limitam a Destreza na CA e dão penalidade nas perícias.`);
+  tituloPasso(p, 'Itens e dinheiro', `${SEM_PENALIDADE_EQUIP ? "Armas e armadura não pesam (regra da mesa). " : ""}O peso entra na carga (Força ${calc.atr.forca || 10}): até ${calc.limites[0]} kg é leve, até ${calc.limites[1]} kg média, até ${calc.limites[2]} kg pesada. ${SEM_DEBUFF_AUTOMATICO ? 'Regra da mesa: a carga não reduz o deslocamento nem dá penalidade.' : 'Carga média e pesada reduzem o deslocamento, limitam a Destreza na CA e dão penalidade nas perícias.'}`);
   // Moedas
   p.append(el('div', 'rotulo-sec', 'Moedas' + (g.classe && OURO_INICIAL[g.classe] ? ` · ouro inicial do ${CLASSES_DND[g.classe].nome.toLowerCase()}: ${OURO_INICIAL[g.classe]} PO` : '')));
   const mo = el('div', 'form-grade');

@@ -238,6 +238,37 @@ test('handouts: o mestre mostra uma imagem para a mesa toda e pode esconder ou a
   assert.equal(e.handouts.length, 0);
 });
 
+test('handouts: o mestre escolhe quem recebe e cada jogador guarda o histórico do que recebeu', async () => {
+  const M = '100000000000000001';
+  const J = '200000000000000002';
+  const J2 = '200000000000000003';
+  db.prepare('INSERT INTO campanha_personagens (campanha_id, user_id) VALUES (?, ?)').run(campanha, J2);
+  try {
+    assert.deepEqual((await estado(M)).jogadoresCampanha.map((j: { id: string }) => j.id), [J, J2]);
+    // Só para o J2: o J nem recebe o handout aberto, não vê na lista e não baixa a imagem.
+    const { corpo } = await chamar(M, `handout?titulo=Segredo&para=${J2}`, undefined, PNG);
+    assert.equal((await estado(J2)).handout.titulo, 'Segredo');
+    assert.equal((await estado(J)).handout, null);
+    assert.equal((await estado(J)).handouts.length, 0);
+    assert.equal((await chamar(J, `handout-imagem/${corpo.id}`)).status, 404);
+    assert.equal(Buffer.from((await chamar(J2, `handout-imagem/${corpo.id}`)).corpo).length, PNG.length);
+    const doMestre = (await estado(M)).handouts[0];
+    assert.deepEqual([doMestre.para, (await estado(M)).handout.para], [[J2], [J2]]);
+    // Fechado, continua no histórico do J2 (com a data); depois mostrado à mesa toda, entra no do J também.
+    await chamar(M, 'handout/mostrar', { id: null });
+    const h2 = (await estado(J2)).handouts;
+    assert.equal(h2.length, 1); assert.ok(h2[0].recebido > 0);
+    await chamar(M, 'handout/mostrar', { id: corpo.id, para: [] });
+    assert.equal((await estado(J)).handouts.length, 1);
+    assert.deepEqual((await estado(M)).handouts[0].para.sort(), [J, J2]);
+    await chamar(M, 'handout/apagar', { id: corpo.id });
+    assert.equal((await estado(J2)).handouts.length, 0);
+  } finally {
+    db.prepare('DELETE FROM campanha_personagens WHERE campanha_id = ? AND user_id = ?').run(campanha, J2);
+    db.prepare('DELETE FROM mapa_pecas WHERE campanha_id = ? AND user_id = ?').run(campanha, J2);
+  }
+});
+
 test('ping chega na tela de todos pelo tempo real', async () => {
   const M = '100000000000000001';
   const J = '200000000000000002';
