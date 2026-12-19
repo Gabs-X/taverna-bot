@@ -137,6 +137,7 @@ function tocarBusca(agora) {
   const v = $('musica-busca').value.trim();
   if (!v) return mostrarErro('Escreva o nome da música ou cole o link.');
   $('musica-fila').disabled = $('musica-tocar').disabled = true;
+  buscaSeq++; $('musica-resultados').hidden = true;
   acaoMusica({ acao: 'tocar', busca: v, agora }).then(() => ($('musica-busca').value = '')).catch(() => {})
     .finally(() => { $('musica-fila').disabled = $('musica-tocar').disabled = false; });
 }
@@ -170,3 +171,56 @@ $('trilha-cancelar').onclick = () => {
 };
 // Fechou o formulário no meio de uma edição: a próxima vez abre para uma trilha nova.
 $('trilha-nova').addEventListener('toggle', () => { if (!$('trilha-nova').open && trilhaEditando) editarTrilha(null, false); });
+
+/**
+ * Uma música numa linha: capa, título e "canal · duração" (o que o YouTube achou), ou só o texto enquanto procura.
+ * achada: undefined = procurando; null = não achou; objeto = achou.
+ */
+function linhaMusica(achada, texto, rodape) {
+  const d = el('div', 'passo-rot musica-linha');
+  const capa = el('div', 'mini-capa');
+  if (achada && achada.miniatura) { const img = el('img'); img.src = achada.miniatura; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.onerror = () => img.remove(); capa.append(img); }
+  else capa.textContent = '🎶';
+  const info = el('div', 'info');
+  info.append(el('b', '', achada ? achada.titulo : texto));
+  const detalhe = achada ? [achada.autor, achada.duracao].filter(Boolean).join(' · ') : achada === null ? 'não achei no YouTube: vai pela busca' : 'procurando no YouTube…';
+  info.append(el('small', '', detalhe + (rodape ? ' · ' + rodape : '')));
+  d.append(capa, info);
+  return d;
+}
+
+// ---------- Busca no YouTube enquanto o mestre digita ----------
+// Os bardos procuram (no PC de casa). Link colado não busca: Enter ou os botões tocam o link direto.
+let buscaSeq = 0, buscaTimer = null;
+async function buscarNoYoutube(texto) {
+  const seq = ++buscaSeq, box = $('musica-resultados');
+  box.hidden = false; box.replaceChildren(el('div', 'mudo', '🔎 Procurando no YouTube…'));
+  try {
+    const r = await fetch(api('musica/buscar'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ busca: texto }) });
+    const j = await r.json().catch(() => ({}));
+    if (seq !== buscaSeq) return; // chegou uma busca mais nova
+    box.textContent = '';
+    if (!r.ok) { box.append(el('div', 'mudo', '⚠️ ' + (j.erro || 'A busca não respondeu.'))); return; }
+    if (!j.resultados.length) { box.append(el('div', 'mudo', 'Nada no YouTube com esse nome.')); return; }
+    for (const x of j.resultados) {
+      const d = linhaMusica(x, x.titulo);
+      d.title = x.url;
+      const tocar = (agora) => {
+        box.hidden = true; $('musica-busca').value = ''; buscaSeq++;
+        acaoMusica({ acao: 'tocar', busca: x.url, agora }).catch(() => {});
+      };
+      const ja = el('button', 'btn', '▶️'); ja.title = 'Tocar agora'; ja.onclick = () => tocar(true);
+      const fila = el('button', 'btn sec', '＋'); fila.title = 'Pôr na fila'; fila.onclick = () => tocar(false);
+      d.append(ja, fila); box.append(d);
+    }
+  } catch {
+    if (seq === buscaSeq) box.replaceChildren(el('div', 'mudo', '⚠️ A busca não respondeu.'));
+  }
+}
+$('musica-busca').addEventListener('input', () => {
+  clearTimeout(buscaTimer);
+  const v = $('musica-busca').value.trim();
+  if (v.length < 3 || /^https?:\/\//i.test(v)) { buscaSeq++; $('musica-resultados').hidden = true; return; }
+  buscaTimer = setTimeout(() => buscarNoYoutube(v), 450);
+});
+$('musica-busca').addEventListener('keydown', (e) => { if (e.key === 'Escape') { buscaSeq++; $('musica-resultados').hidden = true; } });

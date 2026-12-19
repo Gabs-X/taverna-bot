@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { gzipSync } from 'node:zlib';
 import { ChannelType, OverwriteType, PermissionFlagsBits, type Client, type Message, type TextChannel, type Webhook } from 'discord.js';
 import { db } from '../db.ts';
-import { lerComandoMusica, lerTrilhaNova, type ComandoMusica, type FilaTocando, type PedidoMusica } from '../lib/ambientes.ts';
+import { lerComandoMusica, lerTrilhaNova, type ComandoMusica, type FilaTocando, type MensagemBardos, type PedidoMusica, type RespostaBardos, type ResultadoBusca } from '../lib/ambientes.ts';
 import { acharTrilha, apagarTrilha, esquecerTrilhas, salvarTrilha, todasAsTrilhas } from './mapaMusica.ts';
 import { alternarCondicao, ehCondicao, estadoDaVida, ordenarIniciativa, perdaDeVida, proximoTurno, resolverAtaque } from '../lib/combate.ts';
 import { rolar } from '../lib/dados.ts';
@@ -195,7 +195,7 @@ export function anunciarNoMapa(campanhaId: number, aviso: { titulo: string; text
 const ARQUIVO_CHAVE = 'dados/bardos.chave';
 let chaveBardos = '';
 const pontes = new Set<ServerResponse>();
-const pendentes = new Map<string, (r: { ok: boolean; msg: string }) => void>();
+const pendentes = new Map<string, (r: RespostaBardos) => void>();
 let filasBardos: FilaTocando[] = [];
 let filasEm = 0; // quando os bardos contaram (a página anda a barra da música a partir daí)
 // Campanhas em que a trilha de combate entrou sozinha: no fim do combate, volta a trilha da cena.
@@ -254,7 +254,7 @@ const REACOES_MAPA = ['👍', '👎', '😂', '😱', '😡', '❤️', '🤔', 
 const ultimoEfeito = new Map<string, number>();
 
 /** Manda um pedido de música aos bardos e espera a resposta (ou desiste em 25 s). */
-function pedirAosBardos(pedido: PedidoMusica): Promise<{ ok: boolean; msg: string }> {
+function pedirAosBardos(pedido: MensagemBardos): Promise<RespostaBardos> {
   const ponte = [...pontes][0];
   if (!ponte) return Promise.resolve({ ok: false, msg: 'Os bardos estão sem ligação com o mapa (o PC da música está desligado?).' });
   const id = randomBytes(6).toString('hex');
@@ -265,6 +265,24 @@ function pedirAosBardos(pedido: PedidoMusica): Promise<{ ok: boolean; msg: strin
       if (pendentes.delete(id)) ok({ ok: false, msg: 'Os bardos não responderam a tempo.' });
     }, 25_000).unref();
   });
+}
+
+// Buscas no YouTube (a busca do mestre enquanto digita e o nome dos pedidos): guardadas 10 min, para não repetir.
+const buscasFeitas = new Map<string, { em: number; resultados: ResultadoBusca[] }>();
+/** Procura no YouTube pelos bardos. Devolve a lista (vazia se não achou) ou o erro. */
+export async function buscarMusica(busca: string, limite = 8): Promise<ResultadoBusca[] | string> {
+  const chave = `${limite}:${busca.toLowerCase()}`;
+  const guardada = buscasFeitas.get(chave);
+  if (guardada && Date.now() - guardada.em < 10 * 60_000) return guardada.resultados;
+  const r = await pedirAosBardos({ acao: 'buscar', busca, limite });
+  if (!r.ok) return r.msg;
+  const resultados = (r.resultados ?? []).map((x) => ({
+    titulo: String(x.titulo ?? '').slice(0, 200), autor: String(x.autor ?? '').slice(0, 100), duracao: String(x.duracao ?? '').slice(0, 12),
+    url: /^https:\/\//.test(String(x.url)) ? String(x.url).slice(0, 300) : '', miniatura: /^https:\/\//.test(String(x.miniatura)) ? String(x.miniatura).slice(0, 400) : null,
+  })).filter((x) => x.titulo && x.url);
+  if (buscasFeitas.size > 300) buscasFeitas.clear();
+  buscasFeitas.set(chave, { em: Date.now(), resultados });
+  return resultados;
 }
 
 /** Manda um comando de música para a call da mesa (libera a call para os bardos antes). */
@@ -319,7 +337,7 @@ async function tratarBardos(req: IncomingMessage, res: ServerResponse, rota: str
     return;
   }
   if (rota === '/bardos/resposta' && req.method === 'POST') {
-    const b = await lerJson<{ id: string; ok: boolean; msg: string; estado: FilaTocando[] }>(req, 64_000);
+    const b = await lerJson<{ id: string; ok: boolean; msg: string; resultados?: ResultadoBusca[]; estado: FilaTocando[] }>(req, 64_000);
     if (Array.isArray(b.estado)) {
       // O andamento e o volume (que anda na troca suave) mudam toda hora: não contam como mudança.
       const resumo = (l: FilaTocando[]) => JSON.stringify(l.map(({ posicaoMs: _p, volume: _v, ...r }) => r));
@@ -329,7 +347,7 @@ async function tratarBardos(req: IncomingMessage, res: ServerResponse, rota: str
       // Mudou o que toca: a barra "tocando agora" de todo mundo e o painel do mestre atualizam.
       if (resumo(filasBardos) !== antes) for (const id of campanhasAbertas()) avisar(id, 'estado');
     }
-    if (b.id) pendentes.get(b.id)?.({ ok: !!b.ok, msg: String(b.msg ?? '') });
+    if (b.id) pendentes.get(b.id)?.({ ok: !!b.ok, msg: String(b.msg ?? ''), resultados: Array.isArray(b.resultados) ? b.resultados.slice(0, 10) : undefined });
     if (b.id) pendentes.delete(b.id);
     return json(res, 200, { ok: true });
   }
@@ -977,6 +995,10 @@ function mesaDe(c: Campanha, userId: string, souMestre: boolean): Mesa {
     jogadores: () => idsJogadores(c.id),
     mapa: () => mapaDe(c.id),
     tocar: (comando) => tocarNaMesa(c, comando),
+    buscarMusica: async (busca) => {
+      const r = await buscarMusica(busca, 1);
+      return typeof r === 'string' ? undefined : r[0];
+    },
     abrirCena: async (id) => {
       const cena = db.prepare('SELECT * FROM mapa_cenas WHERE id = ? AND campanha_id = ?').get(id, c.id) as Cena | undefined;
       if (!cena) return false;
@@ -2167,6 +2189,14 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     const r = await tocarNaMesa(c, comando);
     avisar(c.id, 'estado');
     return json(res, r.ok ? 200 : 502, r.ok ? { ok: true, msg: r.msg } : { erro: r.msg });
+  }
+
+  // Busca no YouTube enquanto o mestre digita (os bardos procuram; não precisa de call).
+  if (acao === 'musica/buscar') {
+    const busca = String(b.busca ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (busca.length < 2) return json(res, 200, { ok: true, resultados: [] });
+    const r = await buscarMusica(busca);
+    return typeof r === 'string' ? json(res, 502, { erro: r }) : json(res, 200, { ok: true, resultados: r });
   }
 
   // Trilhas da campanha: o mestre monta com nome e link; aparecem na gaveta, nas cenas, no roteiro e no combate.

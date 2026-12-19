@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import type { FilaTocando, PedidoMusica } from '../lib/ambientes.ts';
-import { aoMudarMusica, executarDoMapa, filasTocando, idsDosBardos } from './musica.ts';
+import type { FilaTocando, MensagemBardos, RespostaBardos } from '../lib/ambientes.ts';
+import { aoMudarMusica, buscarDoMapa, executarDoMapa, filasTocando, idsDosBardos } from './musica.ts';
 import { destino, opcoesSsh, rodar } from './vigiaNuvem.ts';
 
 // Roda no PC de casa, junto com os bardos: liga a música ao mapa das campanhas, que fica no Taverneiro na nuvem.
@@ -68,7 +68,7 @@ async function ouvir(k: string) {
         const bloco = resto.slice(0, i);
         resto = resto.slice(i + 2);
         const dados = bloco.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
-        if (dados) void atender(JSON.parse(dados) as PedidoMusica & { id: string });
+        if (dados) void atender(JSON.parse(dados) as MensagemBardos & { id: string });
       }
     }
   } finally {
@@ -77,10 +77,11 @@ async function ouvir(k: string) {
   }
 }
 
-async function atender(pedido: PedidoMusica & { id: string }) {
-  let resposta: { ok: boolean; msg: string };
+async function atender(pedido: MensagemBardos & { id: string }) {
+  let resposta: RespostaBardos;
   try {
-    resposta = { ok: true, msg: await executarDoMapa(pedido) };
+    // Busca só procura no YouTube (não mexe na call).
+    resposta = pedido.acao === 'buscar' ? { ok: true, msg: '', resultados: await buscarDoMapa(pedido) } : { ok: true, msg: await executarDoMapa(pedido) };
   } catch (e) {
     console.error('[ponte] pedido do mapa:', (e as Error).message);
     resposta = { ok: false, msg: (e as Error).message };
@@ -88,7 +89,7 @@ async function atender(pedido: PedidoMusica & { id: string }) {
   await enviar({ id: pedido.id, ...resposta, estado: filasTocando() });
 }
 
-async function enviar(corpo: { id?: string; ok?: boolean; msg?: string; estado: FilaTocando[] }) {
+async function enviar(corpo: Partial<RespostaBardos> & { id?: string; estado: FilaTocando[] }) {
   if (!chave) return;
   await fetch(`${BASE}/bardos/resposta`, { method: 'POST', headers: { 'x-bardos': chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => {});
 }

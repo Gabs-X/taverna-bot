@@ -30,6 +30,26 @@ test('trilha nova da campanha: precisa de nome e link; playlist do Spotify não'
   assert.match(lerTrilhaNova({ nome: 'a', busca: 'https://open.spotify.com/playlist/37i9dQ' }) as string, /Spotify/);
 });
 
+test('link do YouTube: tira o Mix e o rastreio, e acha o vídeo em qualquer formato', async () => {
+  const { normalizarLinkYoutube: n } = await import('./ambientes.ts');
+  const v = 'https://www.youtube.com/watch?v=oGunJrS8SWs';
+  // O link que falhou de verdade: vídeo tocando no Mix do YouTube.
+  assert.equal(n('https://www.youtube.com/watch?v=oGunJrS8SWs&list=RDoGunJrS8SWs&start_radio=1'), v);
+  assert.equal(n('https://youtu.be/oGunJrS8SWs?si=AbCdEf123'), v);
+  assert.equal(n('https://m.youtube.com/watch?v=oGunJrS8SWs&t=42s'), v);
+  assert.equal(n('https://music.youtube.com/watch?v=oGunJrS8SWs&feature=share'), v);
+  assert.equal(n('https://www.youtube.com/shorts/oGunJrS8SWs'), v);
+  assert.equal(n(' https://www.youtube.com/embed/oGunJrS8SWs '), v);
+  // Playlist de verdade: as trilhas guardam; a música pedida fica só com o vídeo.
+  const comLista = 'https://www.youtube.com/watch?v=oGunJrS8SWs&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=3';
+  assert.equal(n(comLista), v);
+  assert.equal(n(comLista, { playlist: true }), 'https://www.youtube.com/watch?v=oGunJrS8SWs&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG');
+  assert.equal(n('https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&si=x'), 'https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG');
+  // O que não é link do YouTube fica como está.
+  assert.equal(n('taverna medieval'), 'taverna medieval');
+  assert.equal(n('https://soundcloud.com/a/b'), 'https://soundcloud.com/a/b');
+});
+
 test('link do Spotify: reconhece o tipo e tira "título artista" da página da música', async () => {
   const { linkDoSpotify, buscaDaPaginaSpotify } = await import('./ambientes.ts');
   assert.deepEqual(linkDoSpotify('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=abc'), { tipo: 'track' });

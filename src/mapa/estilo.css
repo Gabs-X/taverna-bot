@@ -1127,3 +1127,10 @@
   .passo-rot.proxima { padding: 4px 8px; margin-top: 4px; }
   .passo-rot.proxima .info b { font-weight: 500; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rotulo-sec .btn-redondo { width: 24px; height: 24px; font-size: 11px; order: 2; }
+  .musica-linha { gap: 8px; }
+  .musica-linha .mini-capa { width: 46px; height: 34px; flex: none; border-radius: 6px; overflow: hidden; background: #1a0f07; display: grid; place-items: center; font-size: 16px; }
+  .musica-linha .mini-capa img { width: 100%; height: 100%; object-fit: cover; }
+  .musica-linha .info b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .musica-linha .info small { display: block; font-size: 11px; color: var(--mudo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .musica-linha .btn { padding: 5px 9px; flex: none; }
+  .resultados-musica { margin-top: 4px; max-height: 320px; overflow: auto; border-radius: 10px; }

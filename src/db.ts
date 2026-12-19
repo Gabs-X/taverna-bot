@@ -27,6 +27,12 @@ db.prepare = (sql: string) => {
 // Formato do banco, em migrações numeradas: cada uma roda uma única vez, em ordem.
 // A versão atual fica no próprio banco (PRAGMA user_version). Para mudar o banco, ACRESCENTE uma migração
 // no fim da lista (nunca altere uma que já rodou).
+/** ALTER TABLE ... ADD COLUMN só se a coluna ainda não existe. */
+function adicionarColuna(tabela: string, coluna: string, tipo: string) {
+  const existe = (db.prepare(`PRAGMA table_info(${tabela})`).all() as { name: string }[]).some((c) => c.name === coluna);
+  if (!existe) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${tipo}`);
+}
+
 const MIGRACOES: (() => void)[] = [
   // 1 (22/10/2026): tudo o que existia até aqui. Só cria o que falta, porque bancos antigos já têm parte disso.
   () => {
@@ -855,8 +861,8 @@ const MIGRACOES: (() => void)[] = [
         criada_em   INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS campanha_trilhas_campanha ON campanha_trilhas (campanha_id);
-      ALTER TABLE mapas ADD COLUMN musica_combate TEXT;
     `);
+    adicionarColuna('mapas', 'musica_combate', 'TEXT');
   },
 ];
 

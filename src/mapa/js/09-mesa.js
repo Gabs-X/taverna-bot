@@ -347,9 +347,9 @@ function painelPedidos() {
   const meus = $('meus-pedidos'); meus.textContent = '';
   if (!mestre) {
     for (const p of lista) {
-      const d = el('div', 'passo-rot'); const info = el('div', 'info'); info.append(el('b', '', '🎶 ' + p.busca), el('small', '', 'esperando o mestre'));
+      const d = linhaMusica(p.achada, p.busca, 'esperando o mestre');
       const x = el('button', 'btn sec', '✕'); x.title = 'Cancelar o pedido'; x.onclick = () => post('musica/cancelar', { id: p.id }).catch(() => {});
-      d.append(info, x); meus.append(d);
+      d.append(x); meus.append(d);
     }
   }
   const box = $('pedidos-musica'); if (!box) return;
@@ -357,10 +357,12 @@ function painelPedidos() {
   if (!mestre) return;
   if (lista.length) box.append(el('div', 'rotulo-sec', '🎶 Pedidos dos jogadores'));
   for (const p of lista) {
-    const d = el('div', 'passo-rot'); const info = el('div', 'info'); info.append(el('b', '', p.busca), el('small', '', 'pedido por ' + p.quem));
-    const sim = el('button', 'btn', '▶️'); sim.title = 'Tocar agora'; sim.onclick = () => post('musica/pedido', { id: p.id, aceitar: true }).then((r) => aviso('🎵 ' + (r.msg || 'Tocando.'), 'ok')).catch((e) => aviso(e.message, 'erro'));
+    const d = linhaMusica(p.achada, p.busca, 'pedido por ' + p.quem);
+    const aceitar = (agora) => post('musica/pedido', { id: p.id, aceitar: true, agora }).then((r) => aviso(r.msg || '🎵 Tocando.', 'ok')).catch(() => {});
+    const sim = el('button', 'btn', '▶️'); sim.title = 'Tocar agora'; sim.onclick = () => aceitar(true);
+    const fila = el('button', 'btn sec', '＋'); fila.title = 'Pôr na fila'; fila.onclick = () => aceitar(false);
     const nao = el('button', 'btn sec', '✕'); nao.title = 'Recusar'; nao.onclick = () => post('musica/pedido', { id: p.id, aceitar: false }).catch(() => {});
-    d.append(info, sim, nao); box.append(d);
+    d.append(sim, fila, nao); box.append(d);
   }
   const ids = lista.map((p) => p.id);
   if (pedidosVistos && ids.some((id) => !pedidosVistos.includes(id))) aviso('🎶 Um jogador pediu uma música (gaveta 🎵).', 'ok', 4000);

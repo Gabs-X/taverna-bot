@@ -3,7 +3,7 @@
 // roteiro da sessão, bestiário com encontros e pedidos de música dos jogadores.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
-import type { ComandoMusica } from '../lib/ambientes.ts';
+import type { ComandoMusica, ResultadoBusca } from '../lib/ambientes.ts';
 import { acharTrilha } from './mapaMusica.ts';
 import { type Adversario, notasDoAdversario, sugerirEncontro, CUSTO_TIPO, pontosDeBatalha, custoDe } from '../lib/bestiario.ts';
 import { BESTIARIO_DND, casasDoTamanho, juntarBestiarioDnd, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, filtrarPorTerreno, type MonstroDnd } from '../lib/bestiarioDnd.ts';
@@ -25,6 +25,8 @@ export type Mesa = {
   jogadores: () => string[];
   mapa: () => { largura: number; altura: number; grade: number; cena_id: number | null };
   tocar: (comando: ComandoMusica) => Promise<{ ok: boolean; msg: string }>;
+  /** A música que o YouTube acha com essa busca (para o pedido do jogador mostrar o nome); undefined se não achou. */
+  buscarMusica: (busca: string) => Promise<ResultadoBusca | undefined>;
   abrirCena: (id: number) => Promise<boolean>;
   mostrarHandout: (id: number | null) => boolean;
   criarCriatura: (v: Criatura) => number;
@@ -57,7 +59,8 @@ const MAX_AREAS = 24;
 
 // ---------- Pedidos de música dos jogadores (em memória, o mestre aceita ou recusa) ----------
 
-type Pedido = { id: number; userId: string; quem: string; busca: string; em: number };
+// achada: a música que o YouTube achou para o pedido (nome, canal, duração, capa); o mestre toca exatamente ela.
+type Pedido = { id: number; userId: string; quem: string; busca: string; em: number; achada?: ResultadoBusca | null };
 const pedidos = new Map<number, Pedido[]>();
 let proximoPedido = 1;
 const ultimoPedido = new Map<string, number>();
@@ -307,10 +310,16 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     ultimoPedido.set(userId, agora);
     const lista = pedidos.get(c.id) ?? [];
     if (lista.filter((p) => p.userId === userId).length >= 3) return erro(400, 'Você já tem 3 pedidos esperando o mestre.');
-    lista.push({ id: proximoPedido++, userId, quem: await m.nomeDe(userId), busca, em: agora });
+    const pedido: Pedido = { id: proximoPedido++, userId, quem: await m.nomeDe(userId), busca, em: agora };
+    lista.push(pedido);
     while (lista.length > 15) lista.shift();
     pedidos.set(c.id, lista);
     m.avisar();
+    // O nome da música chega depois (os bardos procuram no YouTube): link vira "título · canal", busca vira o 1º resultado.
+    void m.buscarMusica(busca).then((achada) => {
+      pedido.achada = achada ?? null;
+      m.avisar();
+    }).catch(() => {});
     return ok();
   }
   if (acao === 'musica/cancelar') {
@@ -329,10 +338,10 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     if (!p) return erro(404, 'Esse pedido não está mais na lista.');
     pedidos.set(c.id, lista.filter((x) => x.id !== p.id));
     if (b.aceitar) {
-      const r = await m.tocar({ acao: 'tocar', busca: p.busca });
+      const r = await m.tocar({ acao: 'tocar', busca: p.achada?.url || p.busca, ...(b.agora ? { agora: true } : {}) });
       m.avisar();
       if (!r.ok) return erro(502, r.msg);
-      await m.falar(`🎵 Pedido de ${p.quem}: ${p.busca}`);
+      await m.falar(`🎵 Pedido de ${p.quem}: ${p.achada?.titulo ?? p.busca}`);
       return ok({ msg: r.msg });
     }
     m.avisar();

@@ -17,7 +17,10 @@ import { PermissionFlagsBits,
   type GuildMember,
   type SendableChannels,
 } from 'discord.js';
-import { AMBIENTES, type Ambiente, type FilaTocando, type PedidoMusica, type Trilha, buscaDaPaginaSpotify, ehLink, linkDoSpotify, trilhaPronta } from '../lib/ambientes.ts';
+import {
+  AMBIENTES, type Ambiente, type BuscaMusica, type FilaTocando, type PedidoMusica, type ResultadoBusca, type Trilha, buscaDaPaginaSpotify, ehLink, linkDoSpotify,
+  normalizarLinkYoutube, trilhaPronta,
+} from '../lib/ambientes.ts';
 import { FALAS_DRG } from '../lib/drg.ts';
 import { chaveMusica, escolherProxima, lembrar } from '../lib/radio.ts';
 import type { Comando, HandlerBotao } from '../tipos.ts';
@@ -72,7 +75,8 @@ export async function iniciarMusica(bardos: Client[]) {
  * O leitor de Spotify não acha nada (o Spotify fechou o acesso), então link de música do Spotify vira a busca
  * "título artista" no YouTube, lida da página da música. Playlist e álbum do Spotify não dá: avisa.
  */
-async function resolverBusca(busca: string): Promise<string> {
+async function resolverBusca(busca: string, opcoes: { playlist?: boolean } = {}): Promise<string> {
+  busca = normalizarLinkYoutube(busca, opcoes);
   const sp = linkDoSpotify(busca);
   if (!sp) return busca;
   if (sp.tipo !== 'track') throw new Error('Do Spotify só dá para tocar link de uma música. Para playlist, use um link do YouTube.');
@@ -558,29 +562,12 @@ export async function executarAmbiente(i: ChatInputCommandInteraction, tipo: Amb
 
   await i.deferReply();
   const ambiente = AMBIENTES[tipo];
-  const busca = await t.player.search(ambiente.busca).catch(() => null);
-  // Prefere vídeos longos (trilhas de 20 min ou mais) para não trocar toda hora.
-  const faixa = busca?.tracks.find((x) => x.durationMS >= 20 * 60_000) ?? busca?.tracks[0];
-  if (!faixa) return i.editReply('😵 Não achei uma trilha agora. Tenta de novo daqui a pouco.');
-
-  // Trilha substitui o que estiver tocando nesta call.
-  t.player.nodes.get(i.guildId!)?.delete();
+  // Trilha substitui o que estiver tocando nesta call (na mesma conexão, com a troca suave).
   try {
-    const { queue } = await t.player.play(canalDoTocador as unknown as CanalDoPlayer, faixa, {
-      requestedBy: i.user.id,
-      nodeOptions: {
-        ...SEM_EFEITOS,
-        metadata: { canal: i.channel as SendableChannels, ambiente: tipo, trilha: trilhaPronta(tipo) } satisfies Metadados,
-        volume: 35,
-        leaveOnEmpty: true,
-        leaveOnEmptyCooldown: 60_000,
-        leaveOnEnd: false,
-      },
-    });
-    queue.setRepeatMode(QueueRepeatMode.TRACK);
+    await tocarTrilha(t, canalDoTocador, canalVoz.id, i.channel as SendableChannels, i.guildId!, trilhaPronta(tipo));
   } catch (erro) {
     console.error('[ambiente]', erro);
-    return i.editReply('😵 Não consegui tocar a trilha.');
+    return i.editReply('😵 Não consegui tocar a trilha. Tenta de novo daqui a pouco.');
   }
   const quem = ` pelo **${t.nome}**`;
   return i.editReply(`${ambiente.nome}: trilha tocando em loop${quem}, volume baixo para a narração. Troque com \`/ambiente\` ou desligue com \`/ambiente tipo:parar\`.`);
@@ -704,7 +691,7 @@ async function surgir(fila: GuildQueue<Metadados>, alvo: number) {
  * mais, para não trocar toda hora.
  */
 async function faixasDaTrilha(t: Tocador, trilha: Trilha): Promise<{ faixas: Track[]; playlist: boolean }> {
-  const busca = await resolverBusca(trilha.busca);
+  const busca = await resolverBusca(trilha.busca, { playlist: true });
   const r = await t.player.search(busca).catch(() => null);
   if (!r?.tracks.length) throw new Error(`Não achei a trilha ${trilha.nome} agora. Tente de novo daqui a pouco.`);
   if (r.playlist) return { faixas: r.tracks.slice(0, 200), playlist: true };
@@ -713,14 +700,52 @@ async function faixasDaTrilha(t: Tocador, trilha: Trilha): Promise<{ faixas: Tra
 }
 const repeticao = (trilha: Trilha, playlist: boolean) => (!trilha.loop ? QueueRepeatMode.OFF : playlist ? QueueRepeatMode.QUEUE : QueueRepeatMode.TRACK);
 
+// Quando cada servidor teve a fila apagada (o bot saiu da call). Entrar de novo logo em seguida dá corrida no Discord:
+// o aviso de "saí da call" chega depois e derruba a conexão nova (o bot fica na call calado).
+const saidas = new Map<string, number>();
+async function apagarFila(fila: GuildQueue<Metadados>) {
+  await sumir(fila);
+  if (fila.deleted) return;
+  fila.delete();
+  saidas.set(fila.guild.id, Date.now());
+}
+async function esperarSaida(guildId: string) {
+  const falta = (saidas.get(guildId) ?? 0) + 2500 - Date.now();
+  if (falta > 0) await esperar(falta);
+}
+/** A fila ainda está ligada a esta call (dá para trocar a faixa sem sair dela). */
+const filaViva = (fila: GuildQueue<Metadados> | null | undefined, canalId: string): fila is GuildQueue<Metadados> =>
+  !!fila && !fila.deleted && fila.channel?.id === canalId && !!fila.dispatcher?.voiceConnection;
+
+/**
+ * Troca o que toca na mesma conexão: baixa o volume, troca a faixa na hora (sem passar pela fila), põe o resto
+ * depois e sobe o volume. É o jeito de trocar de trilha sem o bot sair e entrar na call.
+ */
+async function trocarNaFila(fila: GuildQueue<Metadados>, faixas: Track[], metadata: Metadados, modo: QueueRepeatMode, volume: number, sairNoFim: boolean) {
+  await sumir(fila);
+  fila.setRepeatMode(QueueRepeatMode.OFF);
+  fila.tracks.clear();
+  fila.metadata = metadata;
+  fila.options.leaveOnEnd = sairNoFim;
+  fila.options.leaveOnEndCooldown = 120_000;
+  fila.node.setVolume(0);
+  if (fila.node.isPaused()) fila.node.setPaused(false);
+  await fila.node.play(faixas[0], { queue: false });
+  if (faixas.length > 1) fila.addTrack(faixas.slice(1));
+  fila.setRepeatMode(modo);
+  void surgir(fila, volume);
+}
+
 /** Toca a trilha na call, no lugar do que estiver tocando nela (com a troca suave). */
-async function tocarTrilha(t: Tocador, canalVoz: unknown, canal: SendableChannels, guildId: string, trilha: Trilha) {
+async function tocarTrilha(t: Tocador, canalVoz: unknown, canalId: string, canal: SendableChannels, guildId: string, trilha: Trilha) {
   const { faixas, playlist } = await faixasDaTrilha(t, trilha);
   const atual = t.player.nodes.get<Metadados>(guildId);
-  if (atual) {
-    await sumir(atual);
-    atual.delete();
+  if (filaViva(atual, canalId)) {
+    await trocarNaFila(atual, faixas, { canal, ambiente: trilha.id, trilha }, repeticao(trilha, playlist), VOLUME_TRILHA, false);
+    return;
   }
+  if (atual) await apagarFila(atual);
+  await esperarSaida(guildId);
   const { queue } = await t.player.play(canalVoz as CanalDoPlayer, faixas[0], {
     nodeOptions: {
       ...SEM_EFEITOS, metadata: { canal, ambiente: trilha.id, trilha } satisfies Metadados,
@@ -766,8 +791,7 @@ export async function executarDoMapa(p: PedidoMusica): Promise<string> {
         filaDaCall.node.skip();
         return '⏭️ Pulei.';
       case 'parar':
-        await sumir(filaDaCall);
-        filaDaCall.delete();
+        await apagarFila(filaDaCall);
         return '⏹️ Música desligada.';
       case 'volume':
         filaDaCall.node.setVolume(p.volume);
@@ -796,7 +820,7 @@ export async function executarDoMapa(p: PedidoMusica): Promise<string> {
   // Trilha (o formato antigo "ambiente" é uma das prontas).
   if (p.acao === 'ambiente' || p.acao === 'trilha') {
     const trilha = p.acao === 'trilha' ? p.trilha : trilhaPronta(p.tipo);
-    await tocarTrilha(t, canalVoz, canal, p.guildId, trilha);
+    await tocarTrilha(t, canalVoz, p.canalVozId, canal, p.guildId, trilha);
     console.log(`[mapa] trilha ${trilha.nome} pelo ${t.nome}`);
     return `${trilha.nome}: trilha tocando${trilha.loop ? ' em loop' : ''} pelo ${t.nome}.`;
   }
@@ -806,15 +830,21 @@ export async function executarDoMapa(p: PedidoMusica): Promise<string> {
   const busca = await resolverBusca(p.busca);
   const achou = await t.player.search(busca).catch(() => null);
   if (!achou?.tracks.length) throw new Error('Não achei nada com essa busca (ou o link não é suportado).');
+  const nomeDe = achou.playlist ? `${achou.tracks.length} músicas de ${achou.playlist.title}` : achou.tracks[0].title;
+  // Por cima de uma trilha: a música entra no lugar dela na mesma conexão, e a trilha volta quando a fila acabar.
+  if (filaDaCall?.metadata.ambiente && filaViva(filaDaCall, p.canalVozId)) {
+    const voltar = filaDaCall.metadata.trilha;
+    await trocarNaFila(filaDaCall, achou.tracks.slice(0, 200), { canal, ...(voltar ? { voltar } : {}) }, QueueRepeatMode.OFF, VOLUME_MUSICA, !voltar);
+    return `${achou.playlist ? '📃' : '🎵'} ${nomeDe} tocando pelo ${t.nome}${voltar ? ` (depois volta ${voltar.nome})` : ''}.`;
+  }
   let voltar = filaDaCall?.metadata.voltar;
   if (filaDaCall?.metadata.ambiente) {
     voltar = filaDaCall.metadata.trilha ?? voltar;
-    await sumir(filaDaCall);
-    filaDaCall.delete();
+    await apagarFila(filaDaCall);
   }
   const filaMusica = filaDaCall && !filaDaCall.deleted ? filaDaCall : null;
+  if (!filaMusica) await esperarSaida(p.guildId);
   const jaTocava = !!filaMusica?.currentTrack;
-  const nomeDe = achou.playlist ? `${achou.tracks.length} músicas de ${achou.playlist.title}` : achou.tracks[0].title;
   try {
     if (filaMusica && p.agora) {
       achou.tracks.slice(0, 200).forEach((faixa, i) => filaMusica.insertTrack(faixa, i));
@@ -833,6 +863,17 @@ export async function executarDoMapa(p: PedidoMusica): Promise<string> {
     console.error('[mapa] tocar:', p.busca, erro);
     throw new Error('Não consegui tocar isso (o link pode não ser suportado).');
   }
+}
+
+/** Busca no YouTube para o mapa (resultados para o mestre escolher, ou o nome de um pedido). Não precisa de call. */
+export async function buscarDoMapa(p: BuscaMusica): Promise<ResultadoBusca[]> {
+  const t = tocadores[0];
+  if (!t) throw new Error('Os bardos ainda estão acordando.');
+  const busca = await resolverBusca(p.busca);
+  const r = await t.player.search(busca, ehLink(busca) ? {} : { searchEngine: `ext:${YoutubeExtractor.identifier}` }).catch(() => null);
+  return (r?.tracks ?? []).slice(0, Math.max(1, Math.min(10, p.limite))).map((x) => ({
+    titulo: x.title, autor: x.author, duracao: x.duration, url: x.url, miniatura: x.thumbnail || null,
+  }));
 }
 
 /** IDs dos bardos (as contas que tocam), para o Taverneiro liberar a call das mesas para eles. */

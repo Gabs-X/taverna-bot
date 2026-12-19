@@ -33,6 +33,41 @@ export type ComandoMusica =
   | { acao: 'volume'; volume: number };
 export type PedidoMusica = ComandoMusica & { guildId: string; canalVozId: string; canalTextoId: string | null };
 
+/** Busca no YouTube pelos bardos (não precisa de call): os resultados para o mestre escolher, ou o nome de um pedido. */
+export type BuscaMusica = { acao: 'buscar'; busca: string; limite: number };
+export type ResultadoBusca = { titulo: string; autor: string; duracao: string; url: string; miniatura: string | null };
+/** O que vai pela ponte até os bardos, e o que eles respondem. */
+export type MensagemBardos = PedidoMusica | BuscaMusica;
+export type RespostaBardos = { ok: boolean; msg: string; resultados?: ResultadoBusca[] };
+
+/**
+ * Link do YouTube no formato que o leitor entende: youtu.be, shorts, embed, music.youtube e m.youtube viram
+ * youtube.com/watch?v=; o "Mix" do YouTube (list=RD... e start_radio, que vem quando se copia o link de um vídeo
+ * tocando no Mix) não abre como playlist, então fica só o vídeo. playlist: guarda a playlist de verdade (PL..., OL...)
+ * que vem junto do vídeo (para as trilhas); sem ela, fica só o vídeo. Texto que não é link do YouTube volta igual.
+ */
+export function normalizarLinkYoutube(texto: string, opcoes: { playlist?: boolean } = {}): string {
+  const t = texto.trim();
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    return t;
+  }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id: string | null = null;
+  const lista = u.searchParams.get('list');
+  const listaBoa = !!lista && /^[\w-]{10,}$/.test(lista) && !/^RD/.test(lista) && !u.searchParams.has('start_radio');
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else if (u.pathname === '/playlist') return listaBoa ? `https://www.youtube.com/playlist?list=${lista}` : t;
+    else id = /^\/(?:shorts|embed|live|v)\/([\w-]+)/.exec(u.pathname)?.[1] ?? null;
+  } else return t;
+  if (!id || !/^[\w-]{6,20}$/.test(id)) return t;
+  return opcoes.playlist && listaBoa ? `https://www.youtube.com/watch?v=${id}&list=${lista}` : `https://www.youtube.com/watch?v=${id}`;
+}
+
 /**
  * O que os bardos contam ao Taverneiro sobre cada call em que estão tocando. ambiente: id da trilha tocando (null se é
  * música pedida). Os campos opcionais vieram depois (bardos antigos não mandam).

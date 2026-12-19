@@ -395,6 +395,34 @@ test('ponte com os bardos: só entra com a chave, recebe o pedido do mestre e de
   assert.equal((await chamar(M, 'musica/trilha/apagar', { id: idVilao })).status, 200);
   assert.equal((await estado(M)).musica.combate, '');
   await chamar(M, 'musica/combate', { trilha: '' });
+
+  // Busca do mestre enquanto digita: os bardos procuram e a lista volta limpa (sem link que não é https).
+  const queen = { titulo: 'Bohemian Rhapsody', autor: 'Queen', duracao: '6:00', url: 'https://www.youtube.com/watch?v=fJ9rUzIMcZQ', miniatura: 'https://i.ytimg.com/x.jpg' };
+  const responderBusca = (id: string, resultados: unknown[]) =>
+    fetch(`${base}/bardos/resposta`, { method: 'POST', headers: { 'x-bardos': chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ok: true, msg: '', resultados, estado: [] }) });
+  assert.equal((await chamar('200000000000000002', 'musica/buscar', { busca: 'queen' })).status, 403);
+  const busca = chamar(M, 'musica/buscar', { busca: 'bohemian' });
+  const pedBusca = await proximoPedido();
+  assert.deepEqual([pedBusca.acao, pedBusca.busca, pedBusca.limite], ['buscar', 'bohemian', 8]);
+  await responderBusca(pedBusca.id, [queen, { ...queen, titulo: 'Falso', url: 'javascript:alert(1)' }]);
+  assert.deepEqual((await busca).corpo.resultados, [queen]);
+  // A mesma busca de novo vem guardada (não incomoda os bardos).
+  assert.deepEqual((await chamar(M, 'musica/buscar', { busca: 'Bohemian' })).corpo.resultados, [queen]);
+
+  // Pedido do jogador: aparece com o nome da música, e o mestre toca exatamente ela.
+  assert.equal((await chamar('200000000000000002', 'musica/pedir', { busca: 'https://youtu.be/fJ9rUzIMcZQ?si=x' })).status, 200);
+  const pedNome = await proximoPedido();
+  assert.equal(pedNome.acao, 'buscar');
+  assert.equal(pedNome.limite, 1);
+  await responderBusca(pedNome.id, [queen]);
+  await new Promise((r) => setTimeout(r, 50));
+  const meuPedido = (await estado('200000000000000002')).pedidosMusica[0];
+  assert.equal(meuPedido.achada.titulo, 'Bohemian Rhapsody');
+  const aceitar = chamar(M, 'musica/pedido', { id: meuPedido.id, aceitar: true, agora: true });
+  const pedTocar = await proximoPedido();
+  assert.deepEqual([pedTocar.acao, pedTocar.busca, pedTocar.agora], ['tocar', queen.url, true]);
+  await responder(pedTocar.id, []);
+  assert.equal((await aceitar).status, 200);
   controle.abort();
 });
 
