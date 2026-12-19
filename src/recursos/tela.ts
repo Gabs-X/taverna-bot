@@ -17,7 +17,7 @@ import type { Comando, HandlerBotao } from '../tipos.ts';
 // /tela: compartilhamento de tela por link (o vídeo do Discord não está disponível para a galera).
 // Quem pediu recebe, só para si, o botão de começar a compartilhar; no chat sai o botão de assistir.
 // A página da tela não avisa o bot quando a tela fecha, então o aviso do chat é encerrado quando a pessoa sai da call,
-// clica em "Parei" ou o tempo máximo passa.
+// clica em "Parei" ou o tempo máximo passa. Cair da call por um instante (o Discord reconecta a voz) não encerra.
 
 type Tela = { msg_id: string; guild_id: string; canal_id: string; user_id: string; call_id: string | null; titulo: string; inicio: number };
 
@@ -25,6 +25,11 @@ const inserir = db.prepare('INSERT INTO telas (msg_id, guild_id, canal_id, user_
 const buscar = db.prepare('SELECT * FROM telas WHERE msg_id = ?');
 const remover = db.prepare('DELETE FROM telas WHERE msg_id = ?');
 const daCall = db.prepare('SELECT * FROM telas WHERE guild_id = ? AND user_id = ? AND call_id = ?');
+const mudarCall = db.prepare('UPDATE telas SET call_id = ? WHERE guild_id = ? AND user_id = ? AND call_id IS NOT NULL');
+
+/** Quem caiu da call tem esse tempo para voltar antes de o aviso ser encerrado (o Discord derruba e reconecta a voz). */
+export const TOLERANCIA_SAIDA = 90_000;
+const saidas = new Map<string, NodeJS.Timeout>(); // guild:user → encerramento marcado
 
 const MAX_COM_CALL = 6 * 3_600_000; // sem sair da call: ninguém compartilha tanto tempo assim
 const MAX_SEM_CALL = 2 * 3_600_000; // sem call não há como saber quando parou
@@ -115,11 +120,31 @@ export const botaoTela: HandlerBotao = {
 
 export const telasAbertas = () => (db.prepare('SELECT COUNT(*) AS n FROM telas').get() as { n: number }).n;
 
-/** Saiu da call (ou trocou de call) com a tela aberta: encerra o aviso. */
+/**
+ * Saiu da call com a tela aberta: espera um pouco antes de encerrar o aviso, porque a voz do Discord cai e volta
+ * sozinha e a tela no navegador continua no ar. Trocou de call: o aviso passa a seguir a call nova.
+ */
 export async function aoMudarVozTela(antes: VoiceState, depois: VoiceState) {
-  if (!antes.channelId || antes.channelId === depois.channelId || !antes.member) return;
-  const telas = daCall.all(antes.guild.id, antes.member.id, antes.channelId) as Tela[];
-  for (const t of telas) await encerrar(t, 'Saiu da call.');
+  const membro = depois.member ?? antes.member;
+  if (!membro) return;
+  const chave = `${depois.guild.id}:${membro.id}`;
+  if (depois.channelId) {
+    // Voltou (ou continua) numa call: cancela o encerramento marcado e passa as telas para a call atual.
+    clearTimeout(saidas.get(chave));
+    if (saidas.delete(chave) || (antes.channelId && antes.channelId !== depois.channelId)) {
+      mudarCall.run(depois.channelId, depois.guild.id, membro.id);
+    }
+    return;
+  }
+  if (!antes.channelId || !(daCall.all(antes.guild.id, membro.id, antes.channelId) as Tela[]).length) return;
+  clearTimeout(saidas.get(chave));
+  saidas.set(
+    chave,
+    setTimeout(() => {
+      saidas.delete(chave);
+      for (const t of daCall.all(antes.guild.id, membro.id, antes.channelId) as Tela[]) void encerrar(t, 'Saiu da call.').catch((e) => console.error('[tela]', e));
+    }, TOLERANCIA_SAIDA).unref(),
+  );
 }
 
 /** Ao ligar e a cada 10 min: encerra telas de quem já não está na call (bot desligado) ou abertas há tempo demais. */
@@ -130,6 +155,7 @@ export function iniciarTelas(c: Client) {
       const idade = Date.now() - t.inicio;
       if (t.call_id) {
         const membro = await c.guilds.cache.get(t.guild_id)?.members.fetch(t.user_id).catch(() => null);
+        if (saidas.has(`${t.guild_id}:${t.user_id}`)) continue; // caiu da call agora há pouco: a tolerância decide
         if (membro?.voice.channelId !== t.call_id) await encerrar(t, 'Saiu da call.');
         else if (idade > MAX_COM_CALL) await encerrar(t, 'Encerrado pelo tempo.');
       } else if (idade > MAX_SEM_CALL) await encerrar(t, 'Encerrado pelo tempo.');
