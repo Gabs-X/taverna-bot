@@ -14,31 +14,64 @@ export const AMBIENTES = {
 export type Ambiente = keyof typeof AMBIENTES;
 export const ehAmbiente = (t: unknown): t is Ambiente => typeof t === 'string' && Object.hasOwn(AMBIENTES, t);
 
-/** Pedido do mapa para os bardos (vai pela ponte SSH até o PC de casa). */
+/**
+ * Trilha: o que toca em loop na call da mesa. As prontas são as do AMBIENTES (busca no YouTube); as da campanha o mestre
+ * monta com um nome e um link (vídeo ou playlist) ou uma busca, e o id delas é "t" + o número no banco.
+ */
+export type Trilha = { id: string; nome: string; busca: string; loop: boolean };
+export const trilhaPronta = (id: Ambiente): Trilha => ({ id, nome: AMBIENTES[id].nome, busca: AMBIENTES[id].busca, loop: true });
+export const TRILHAS_PRONTAS: Trilha[] = (Object.keys(AMBIENTES) as Ambiente[]).map(trilhaPronta);
+export const ehLink = (busca: string) => /^https?:\/\//i.test(busca.trim());
+
+/** Pedido do mapa para os bardos (vai pela ponte SSH até o PC de casa). "ambiente" é o formato antigo (só as prontas). */
 export type ComandoMusica =
   | { acao: 'ambiente'; tipo: Ambiente }
-  | { acao: 'tocar'; busca: string }
-  | { acao: 'pausar' | 'continuar' | 'pular' | 'parar' }
+  | { acao: 'trilha'; trilha: Trilha }
+  | { acao: 'tocar'; busca: string; agora?: boolean }
+  | { acao: 'pausar' | 'continuar' | 'pular' | 'parar' | 'limpar' }
+  | { acao: 'remover'; indice: number }
   | { acao: 'volume'; volume: number };
 export type PedidoMusica = ComandoMusica & { guildId: string; canalVozId: string; canalTextoId: string | null };
 
-/** O que os bardos contam ao Taverneiro sobre cada call em que estão tocando. */
-export type FilaTocando = { guildId: string; canalId: string; bardo: string; titulo: string | null; pausado: boolean; volume: number; ambiente: string | null };
+/**
+ * O que os bardos contam ao Taverneiro sobre cada call em que estão tocando. ambiente: id da trilha tocando (null se é
+ * música pedida). Os campos opcionais vieram depois (bardos antigos não mandam).
+ */
+export type FilaTocando = {
+  guildId: string; canalId: string; bardo: string; titulo: string | null; pausado: boolean; volume: number; ambiente: string | null;
+  trilhaNome?: string | null; autor?: string | null; url?: string | null; miniatura?: string | null; duracaoMs?: number; posicaoMs?: number;
+  proximas?: string[]; restantes?: number; voltaPara?: string | null;
+};
 
-/** Confere o comando mandado pela página do mapa. */
-export function lerComandoMusica(b: Record<string, unknown>): ComandoMusica | string {
+/**
+ * Confere o comando mandado pela página do mapa. acharTrilha resolve o id de uma trilha (as prontas e as da campanha);
+ * sem ela, só as prontas.
+ */
+export function lerComandoMusica(
+  b: Record<string, unknown>,
+  acharTrilha: (id: string) => Trilha | undefined = (id) => (ehAmbiente(id) ? trilhaPronta(id) : undefined),
+): ComandoMusica | string {
   switch (b.acao) {
     case 'ambiente':
-      return ehAmbiente(b.tipo) ? { acao: 'ambiente', tipo: b.tipo } : 'Trilha desconhecida.';
+    case 'trilha': {
+      const trilha = acharTrilha(String((b.acao === 'ambiente' ? b.tipo : b.id) ?? ''));
+      return trilha ? { acao: 'trilha', trilha } : 'Trilha desconhecida.';
+    }
     case 'tocar': {
-      const busca = String(b.busca ?? '').trim().slice(0, 200);
-      return busca ? { acao: 'tocar', busca } : 'Escreva o nome da música ou cole o link.';
+      const busca = String(b.busca ?? '').trim().slice(0, 300);
+      if (!busca) return 'Escreva o nome da música ou cole o link.';
+      return b.agora ? { acao: 'tocar', busca, agora: true } : { acao: 'tocar', busca };
     }
     case 'pausar':
     case 'continuar':
     case 'pular':
     case 'parar':
+    case 'limpar':
       return { acao: b.acao };
+    case 'remover': {
+      const i = Number(b.indice);
+      return Number.isInteger(i) && i >= 0 && i < 500 ? { acao: 'remover', indice: i } : 'Música inválida.';
+    }
     case 'volume': {
       const v = Number(b.volume);
       return Number.isFinite(v) ? { acao: 'volume', volume: Math.round(Math.min(100, Math.max(0, v))) } : 'Volume inválido.';
@@ -46,6 +79,16 @@ export function lerComandoMusica(b: Record<string, unknown>): ComandoMusica | st
     default:
       return 'Comando de música desconhecido.';
   }
+}
+
+/** Nome e link de uma trilha da campanha, como o mestre escreveu. */
+export function lerTrilhaNova(b: Record<string, unknown>): { nome: string; busca: string; loop: boolean } | string {
+  const nome = String(b.nome ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const busca = String(b.busca ?? '').trim().slice(0, 300);
+  if (!nome) return 'Dê um nome à trilha (ex.: Tema do vilão).';
+  if (!busca) return 'Cole o link (YouTube, playlist…) ou escreva o que buscar.';
+  if (/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(playlist|album|artist)/i.test(busca)) return 'Playlist do Spotify não toca: use uma playlist do YouTube.';
+  return { nome, busca, loop: b.loop !== false };
 }
 
 /** Link do Spotify: o tipo (música, playlist, álbum...) e se é dele. */

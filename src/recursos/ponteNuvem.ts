@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { FilaTocando, PedidoMusica } from '../lib/ambientes.ts';
-import { executarDoMapa, filasTocando, idsDosBardos } from './musica.ts';
+import { aoMudarMusica, executarDoMapa, filasTocando, idsDosBardos } from './musica.ts';
 import { destino, opcoesSsh, rodar } from './vigiaNuvem.ts';
 
 // Roda no PC de casa, junto com os bardos: liga a música ao mapa das campanhas, que fica no Taverneiro na nuvem.
@@ -17,6 +17,12 @@ let chave: string | undefined;
 
 export function iniciarPonteNuvem() {
   if (!destino) return;
+  // Mudou o que toca (começou, pausou, entrou na fila...): conta ao mapa logo, juntando as mudanças de meio segundo.
+  let agendado: NodeJS.Timeout | undefined;
+  aoMudarMusica(() => {
+    clearTimeout(agendado);
+    agendado = setTimeout(() => void enviar({ estado: filasTocando() }), 500);
+  });
   abrirTunel();
   void ouvirSempre();
 }

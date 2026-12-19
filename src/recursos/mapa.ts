@@ -4,7 +4,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { gzipSync } from 'node:zlib';
 import { ChannelType, OverwriteType, PermissionFlagsBits, type Client, type Message, type TextChannel, type Webhook } from 'discord.js';
 import { db } from '../db.ts';
-import { AMBIENTES, ehAmbiente, lerComandoMusica, type FilaTocando, type PedidoMusica } from '../lib/ambientes.ts';
+import { lerComandoMusica, lerTrilhaNova, type ComandoMusica, type FilaTocando, type PedidoMusica } from '../lib/ambientes.ts';
+import { acharTrilha, apagarTrilha, esquecerTrilhas, salvarTrilha, todasAsTrilhas } from './mapaMusica.ts';
 import { alternarCondicao, ehCondicao, estadoDaVida, ordenarIniciativa, perdaDeVida, proximoTurno, resolverAtaque } from '../lib/combate.ts';
 import { rolar } from '../lib/dados.ts';
 import { MAX_ESPERANCA, MAX_MEDO } from '../lib/daggerheart.ts';
@@ -56,7 +57,7 @@ const TABELA_FICHA = { dh: 'fichas_dh', dnd: 'fichas' } as const;
 type Campanha = { id: number; guild_id: string; nome: string; sistema: 'dh' | 'dnd'; mestre_id: string; canal_id: string | null; canal_voz_id: string | null };
 type Mapa = {
   campanha_id: number; imagem: string | null; largura: number; altura: number; grade: number; versao: number;
-  combate: number; rodada: number; vez: number | null; vida_inimigos: 'escondida' | 'estado' | 'exata';
+  combate: number; rodada: number; vez: number | null; vida_inimigos: 'escondida' | 'estado' | 'exata'; musica_combate: string | null;
   nevoa_ligada: number; nevoa: string | null; cena_id: number | null; handout_id: number | null; handout_para: string | null; visao: number; cortina: number;
 };
 type Peca = {
@@ -196,6 +197,9 @@ let chaveBardos = '';
 const pontes = new Set<ServerResponse>();
 const pendentes = new Map<string, (r: { ok: boolean; msg: string }) => void>();
 let filasBardos: FilaTocando[] = [];
+let filasEm = 0; // quando os bardos contaram (a página anda a barra da música a partir daí)
+// Campanhas em que a trilha de combate entrou sozinha: no fim do combate, volta a trilha da cena.
+const combateComMusica = new Set<number>();
 
 function prepararChaveBardos() {
   try {
@@ -263,13 +267,39 @@ function pedirAosBardos(pedido: PedidoMusica): Promise<{ ok: boolean; msg: strin
   });
 }
 
-/** O que está tocando na call da mesa (para o painel do mestre). */
-function musicaDaMesa(c: Campanha) {
+/** Manda um comando de música para a call da mesa (libera a call para os bardos antes). */
+async function tocarNaMesa(c: Campanha, comando: ComandoMusica): Promise<{ ok: boolean; msg: string }> {
+  if (!c.canal_voz_id) return { ok: false, msg: 'A mesa ainda não tem call: abra a sessão com /sessao iniciar.' };
+  await liberarBardos({ voz: c.canal_voz_id, texto: c.canal_id });
+  return pedirAosBardos({ ...comando, guildId: c.guild_id, canalVozId: c.canal_voz_id, canalTextoId: c.canal_id } as PedidoMusica);
+}
+
+const filaDaMesa = (c: Campanha) => (c.canal_voz_id ? (filasBardos.find((f) => f.guildId === c.guild_id && f.canalId === c.canal_voz_id) ?? null) : null);
+
+/**
+ * Música da mesa. Todo mundo vê o que toca (a barra "tocando agora"); o mestre recebe também as trilhas (as prontas e
+ * as da campanha), a do combate e o volume. "fila" e "ambientes" ficam com o formato antigo, para quem ainda usa.
+ */
+function musicaDaMesa(c: Campanha, souMestre: boolean) {
+  const f = filaDaMesa(c);
+  const trilhas = todasAsTrilhas(c.id);
+  const tocando = f && f.titulo
+    ? {
+        bardo: f.bardo, titulo: f.titulo, autor: f.autor ?? null, url: f.url ?? null, miniatura: f.miniatura ?? null,
+        duracaoMs: f.duracaoMs ?? 0, posicaoMs: f.posicaoMs ?? 0, em: filasEm, pausado: f.pausado,
+        trilha: f.ambiente, trilhaNome: f.ambiente ? (f.trilhaNome ?? trilhas.find((t) => t.id === f.ambiente)?.nome ?? null) : null,
+        proximas: f.proximas ?? [], restantes: f.restantes ?? 0, voltaPara: f.voltaPara ?? null,
+      }
+    : null;
+  const base = { ponte: pontes.size > 0, temCall: !!c.canal_voz_id, tocando };
+  if (!souMestre) return base;
   return {
-    ponte: pontes.size > 0,
-    fila: c.canal_voz_id ? (filasBardos.find((f) => f.guildId === c.guild_id && f.canalId === c.canal_voz_id) ?? null) : null,
-    temCall: !!c.canal_voz_id,
-    ambientes: Object.entries(AMBIENTES).map(([id, a]) => ({ id, nome: a.nome })),
+    ...base,
+    fila: f,
+    volume: f?.volume ?? null,
+    trilhas: trilhas.map((t) => ({ ...t, minha: /^t\d+$/.test(t.id) })),
+    ambientes: trilhas.map((t) => ({ id: t.id, nome: t.nome })),
+    combate: mapaDe(c.id).musica_combate ?? '',
   };
 }
 
@@ -291,10 +321,13 @@ async function tratarBardos(req: IncomingMessage, res: ServerResponse, rota: str
   if (rota === '/bardos/resposta' && req.method === 'POST') {
     const b = await lerJson<{ id: string; ok: boolean; msg: string; estado: FilaTocando[] }>(req, 64_000);
     if (Array.isArray(b.estado)) {
-      const antes = JSON.stringify(filasBardos);
+      // O andamento e o volume (que anda na troca suave) mudam toda hora: não contam como mudança.
+      const resumo = (l: FilaTocando[]) => JSON.stringify(l.map(({ posicaoMs: _p, volume: _v, ...r }) => r));
+      const antes = resumo(filasBardos);
       filasBardos = b.estado;
-      // Mudou o que toca: as telas dos mestres atualizam o painel de música.
-      if (JSON.stringify(filasBardos) !== antes) for (const id of campanhasAbertas()) avisar(id, 'estado', true);
+      filasEm = Date.now();
+      // Mudou o que toca: a barra "tocando agora" de todo mundo e o painel do mestre atualizam.
+      if (resumo(filasBardos) !== antes) for (const id of campanhasAbertas()) avisar(id, 'estado');
     }
     if (b.id) pendentes.get(b.id)?.({ ok: !!b.ok, msg: String(b.msg ?? '') });
     if (b.id) pendentes.delete(b.id);
@@ -444,7 +477,7 @@ async function montarEstado(c: Campanha, userId: string) {
         return { id: u, nome: q.nome, personagem: f ? String(f.nome) : null };
       }))
       : [],
-    musica: souMestre ? musicaDaMesa(c) : null,
+    musica: musicaDaMesa(c, souMestre),
     notas: {
       minha: { texto: notaMinha?.texto ?? '', em: notaMinha?.atualizado_em ?? 0 },
       grupo: { texto: notaGrupo?.texto ?? '', em: notaGrupo?.atualizado_em ?? 0, autor: notaGrupo?.autor_id ? (donos.get(notaGrupo.autor_id)?.nome ?? '') : '' },
@@ -777,6 +810,7 @@ function abrirCena(c: Campanha, m: Mapa, cena: Cena) {
     `UPDATE mapas SET imagem = ?, largura = ?, altura = ?, grade = ?, nevoa_ligada = ?, nevoa = ?, cena_id = ?, versao = versao + 1,
      combate = 0, rodada = 0, vez = NULL WHERE campanha_id = ?`,
   ).run(cena.imagem, cena.largura, cena.altura, cena.grade, cena.nevoa_ligada, cena.nevoa, cena.id, c.id);
+  combateComMusica.delete(c.id); // a cena nova encerra o combate (e toca a trilha dela, se tiver)
   db.prepare('UPDATE mapa_pecas SET iniciativa = NULL, agiu = 0 WHERE campanha_id = ?').run(c.id);
   db.prepare('UPDATE mapa_pecas SET x = MIN(x, ?), y = MIN(y, ?) WHERE campanha_id = ? AND user_id IS NOT NULL').run(cena.largura, cena.altura, c.id);
   aoTrocarCena?.(c, cena);
@@ -942,11 +976,7 @@ function mesaDe(c: Campanha, userId: string, souMestre: boolean): Mesa {
     ficha: (u) => fichaDe(c, u),
     jogadores: () => idsJogadores(c.id),
     mapa: () => mapaDe(c.id),
-    tocar: async (comando) => {
-      if (!c.canal_voz_id) return { ok: false, msg: 'A mesa ainda não tem call: abra a sessão com /sessao iniciar.' };
-      await liberarBardos({ voz: c.canal_voz_id, texto: c.canal_id });
-      return pedirAosBardos({ ...comando, guildId: c.guild_id, canalVozId: c.canal_voz_id, canalTextoId: c.canal_id });
-    },
+    tocar: (comando) => tocarNaMesa(c, comando),
     abrirCena: async (id) => {
       const cena = db.prepare('SELECT * FROM mapa_cenas WHERE id = ? AND campanha_id = ?').get(id, c.id) as Cena | undefined;
       if (!cena) return false;
@@ -1720,6 +1750,12 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
       texto = '⚔️ Combate! O holofote passa entre os personagens; o mestre age quando alguém falha ou rola com Medo.';
     }
     gravarChat(c, userId, await autorDe(c, userId), 'msg', texto.slice(0, LIMITE_TEXTO), null, false);
+    // Trilha de combate: toca sozinha (se o mestre escolheu uma) e sai no fim do combate.
+    const trilhaCombate = acharTrilha(c.id, mapaDe(c.id).musica_combate);
+    if (trilhaCombate && c.canal_voz_id && filaDaMesa(c)?.ambiente !== trilhaCombate.id) {
+      combateComMusica.add(c.id);
+      void tocarNaMesa(c, { acao: 'trilha', trilha: trilhaCombate });
+    }
     avisar(c.id, 'estado');
     void avisarVezNoDiscord(c);
     return json(res, 200, { ok: true });
@@ -1765,6 +1801,13 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     db.prepare('UPDATE mapa_pecas SET iniciativa = NULL, agiu = 0 WHERE campanha_id = ?').run(c.id);
     db.prepare('UPDATE mapas SET combate = 0, rodada = 0, vez = NULL WHERE campanha_id = ?').run(c.id);
     gravarChat(c, userId, await autorDe(c, userId), 'msg', '🏳️ Fim do combate.', null, false);
+    // A trilha de combate entrou sozinha: volta a da cena (ou a música para, se a cena não tem trilha).
+    if (combateComMusica.delete(c.id)) {
+      const m = mapaDe(c.id);
+      const cena = m.cena_id ? (db.prepare('SELECT ambiente FROM mapa_cenas WHERE id = ?').get(m.cena_id) as { ambiente: string | null } | undefined) : undefined;
+      const volta = acharTrilha(c.id, cena?.ambiente);
+      void tocarNaMesa(c, volta ? { acao: 'trilha', trilha: volta } : { acao: 'parar' });
+    }
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }
@@ -2116,19 +2159,44 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
 
   // ---------- Música da mesa (pelos bardos) ----------
   if (acao === 'musica') {
-    const comando = lerComandoMusica(b);
+    const comando = lerComandoMusica(b, (id) => acharTrilha(c.id, id));
     if (typeof comando === 'string') return json(res, 400, { erro: comando });
     if (!c.canal_voz_id) return json(res, 400, { erro: 'A mesa ainda não tem call: abra a sessão com /sessao iniciar.' });
-    await liberarBardos({ voz: c.canal_voz_id, texto: c.canal_id });
-    const r = await pedirAosBardos({ ...comando, guildId: c.guild_id, canalVozId: c.canal_voz_id, canalTextoId: c.canal_id });
-    avisar(c.id, 'estado', true);
+    // O mestre trocou a música na mão: o fim do combate não mexe mais nela.
+    if (comando.acao === 'trilha' || comando.acao === 'tocar' || comando.acao === 'parar') combateComMusica.delete(c.id);
+    const r = await tocarNaMesa(c, comando);
+    avisar(c.id, 'estado');
     return json(res, r.ok ? 200 : 502, r.ok ? { ok: true, msg: r.msg } : { erro: r.msg });
+  }
+
+  // Trilhas da campanha: o mestre monta com nome e link; aparecem na gaveta, nas cenas, no roteiro e no combate.
+  if (acao === 'musica/trilha/salvar') {
+    const v = lerTrilhaNova(b);
+    if (typeof v === 'string') return json(res, 400, { erro: v });
+    const r = salvarTrilha(c.id, { ...v, id: b.id });
+    if (typeof r === 'string') return json(res, 400, { erro: r });
+    avisar(c.id, 'estado', true);
+    return json(res, 200, { ok: true, id: r.id });
+  }
+  if (acao === 'musica/trilha/apagar') {
+    if (!apagarTrilha(c.id, b.id)) return json(res, 404, { erro: 'Essa trilha não existe mais.' });
+    avisar(c.id, 'estado', true);
+    return json(res, 200, { ok: true });
+  }
+  // Trilha que toca sozinha quando o combate começa ('' = nenhuma).
+  if (acao === 'musica/combate') {
+    const id = b.trilha ? String(b.trilha) : null;
+    if (id && !acharTrilha(c.id, id)) return json(res, 400, { erro: 'Trilha desconhecida.' });
+    mapaDe(c.id);
+    db.prepare('UPDATE mapas SET musica_combate = ? WHERE campanha_id = ?').run(id, c.id);
+    avisar(c.id, 'estado', true);
+    return json(res, 200, { ok: true });
   }
 
   // Trilha da cena: toca sozinha quando o mestre abre a cena.
   if (acao === 'cena/ambiente') {
     const ambiente = b.ambiente ? String(b.ambiente) : null;
-    if (ambiente && !ehAmbiente(ambiente)) return json(res, 400, { erro: 'Trilha desconhecida.' });
+    if (ambiente && !acharTrilha(c.id, ambiente)) return json(res, 400, { erro: 'Trilha desconhecida.' });
     const r = db.prepare('UPDATE mapa_cenas SET ambiente = ? WHERE id = ? AND campanha_id = ?').run(ambiente, Number(b.id), c.id);
     if (!r.changes) return json(res, 404, { erro: 'Cena não encontrada.' });
     avisar(c.id, 'estado', true);
@@ -2332,6 +2400,8 @@ export function apagarMapa(campanhaId: number) {
   db.prepare('DELETE FROM campanha_sons WHERE campanha_id = ?').run(campanhaId);
   climas.delete(campanhaId);
   db.prepare('DELETE FROM campanha_roteiro WHERE campanha_id = ?').run(campanhaId);
+  esquecerTrilhas(campanhaId);
+  combateComMusica.delete(campanhaId);
   esquecerMesa(campanhaId);
   encerrarCampanha(campanhaId);
 }
@@ -2361,12 +2431,11 @@ export function iniciarMapa(client: Client) {
   discord = client;
   prepararChaveBardos();
   setInterval(conferirMudancasDeFora, 4000).unref();
-  // Cena com trilha: ao abrir, os bardos tocam a trilha dela na call da mesa.
+  // Cena com trilha: ao abrir, os bardos tocam a trilha dela na call da mesa (se já não estiver tocando).
   aoTrocarCena = (c, cena) => {
-    if (cena.ambiente && ehAmbiente(cena.ambiente) && c.canal_voz_id) {
-      const pedido = { acao: 'ambiente' as const, tipo: cena.ambiente, guildId: c.guild_id, canalVozId: c.canal_voz_id, canalTextoId: c.canal_id };
-      void liberarBardos({ voz: c.canal_voz_id, texto: c.canal_id }).then(() => pedirAosBardos(pedido));
-    }
+    const trilha = acharTrilha(c.id, cena.ambiente);
+    if (!trilha || !c.canal_voz_id || filaDaMesa(c)?.ambiente === trilha.id) return;
+    void tocarNaMesa(c, { acao: 'trilha', trilha });
   };
   const servidor = createServer((req, res) => {
     tratar(req, res).catch((e) => {

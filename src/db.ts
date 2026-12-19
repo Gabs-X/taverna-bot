@@ -842,6 +842,22 @@ const MIGRACOES: (() => void)[] = [
         SELECT h.id, h.campanha_id, cp.user_id, h.criada_em FROM mapa_handouts h JOIN campanha_personagens cp ON cp.campanha_id = h.campanha_id;
     `);
   },
+  // 41: trilhas da campanha (nome + link ou busca, que os bardos tocam em loop na call da mesa; o id na página é
+  // "t" + id) e a trilha que toca sozinha quando o combate começa (mapas.musica_combate: id da trilha; NULL = nenhuma).
+  () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS campanha_trilhas (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        campanha_id INTEGER NOT NULL,
+        nome        TEXT NOT NULL,
+        busca       TEXT NOT NULL,
+        loop        INTEGER NOT NULL DEFAULT 1,
+        criada_em   INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS campanha_trilhas_campanha ON campanha_trilhas (campanha_id);
+      ALTER TABLE mapas ADD COLUMN musica_combate TEXT;
+    `);
+  },
 ];
 
 const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number };

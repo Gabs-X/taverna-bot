@@ -24,6 +24,7 @@
   <div id="topo" class="vidro">
     <span class="ico">🗺️</span>
     <div style="min-width:0"><h1 id="titulo">Acendendo as velas…</h1><small id="sub"></small></div>
+    <button id="tocando" type="button" hidden><span class="eq"><i></i><i></i><i></i></span><span id="tocando-txt"></span></button>
     <span class="ponto" id="ponto" title="Conexão com a mesa"></span>
   </div>
 
@@ -184,10 +185,25 @@
     <section id="painel-musica" hidden>
       <h2>Música da mesa</h2>
       <div class="mudo" id="musica-status"></div>
-      <div class="conds" id="musica-trilhas" style="margin-top:8px"></div>
-      <div class="linha"><input id="musica-busca" type="text" maxlength="200" placeholder="Música ou link (YouTube, Spotify…)"><button id="musica-tocar" class="btn sec" title="Tocar na call da mesa">▶️</button></div>
-      <div class="linha"><button class="btn sec" data-musica="pausar" title="Pausar">⏸️</button><button class="btn sec" data-musica="continuar" title="Continuar">▶️</button><button class="btn sec" data-musica="pular" title="Pular">⏭️</button><button class="btn sec" data-musica="parar" title="Parar">⏹️</button><input id="musica-volume" type="range" min="0" max="100" title="Volume" style="flex:1;min-width:0"></div>
+      <div class="musica-agora" id="musica-agora" hidden></div>
+      <div class="linha" id="musica-controles" hidden><button class="btn sec" id="musica-pausa" title="Pausar">⏸️</button><button class="btn sec" data-musica="pular" title="Pular para a próxima">⏭️</button><button class="btn sec" data-musica="parar" title="Parar (com a música baixando aos poucos)">⏹️</button><span class="vol">🔉</span><input id="musica-volume" type="range" min="0" max="100" title="Volume" style="flex:1;min-width:0"></div>
       <div id="pedidos-musica" hidden></div>
+      <div class="rotulo-sec">Trilhas</div>
+      <div class="conds trilhas" id="musica-trilhas"></div>
+      <div class="mudo" style="margin-top:4px">Trilha toca em loop, baixinho, por baixo da narração. Música pedida por cima dela entra na frente e, quando acaba, a trilha volta sozinha.</div>
+      <details id="trilha-nova" class="trilha-nova">
+        <summary id="trilha-nova-titulo">＋ Nova trilha da campanha</summary>
+        <div class="linha"><input id="trilha-nome" type="text" maxlength="40" placeholder="Nome (ex.: Tema do vilão)"></div>
+        <div class="linha"><input id="trilha-busca" type="text" maxlength="300" placeholder="Link do YouTube, playlist ou o que buscar"></div>
+        <div class="linha"><label class="escondida" style="color:var(--texto)"><input type="checkbox" id="trilha-loop" checked> 🔁 Repetir sem parar</label><span style="flex:1"></span><button class="btn perigo" id="trilha-cancelar" hidden>🗑 Apagar</button><button class="btn" id="trilha-salvar">Salvar</button></div>
+      </details>
+      <div class="rotulo-sec">Tocar uma música</div>
+      <div class="linha"><input id="musica-busca" type="text" maxlength="300" placeholder="Nome ou link (YouTube, Spotify…)"><button id="musica-fila" class="btn sec" title="Pôr na fila (Enter)">＋ Fila</button><button id="musica-tocar" class="btn" title="Tocar agora, na frente da fila">▶️ Agora</button></div>
+      <div id="musica-proximas"></div>
+      <div class="rotulo-sec">⚔️ Música do combate</div>
+      <div class="linha"><select id="musica-combate"></select></div>
+      <div class="mudo">Toca sozinha quando você começa o combate. No fim, volta a trilha da cena (e, se a cena não tiver, a música para).</div>
+      <div class="mudo" style="margin-top:8px">🔊 Sons curtos no navegador de cada um (porta, grito, trovão) ficam na gaveta ✨ Efeitos.</div>
     </section>
     <section id="painel-handouts" hidden>
       <h2>Handouts</h2>
@@ -298,7 +314,9 @@
     </section>
     <section id="painel-pedir" hidden>
       <h2>Pedir música</h2>
-      <div class="mudo">Peça uma música para a cena: o mestre aceita e os bardos tocam na call da mesa.</div>
+      <div class="musica-agora" id="pedir-agora" hidden></div>
+      <div id="pedir-proximas"></div>
+      <div class="mudo" style="margin-top:6px">Peça uma música para a cena: o mestre aceita e os bardos tocam na call da mesa.</div>
       <div class="linha"><input id="pedir-busca" type="text" maxlength="200" placeholder="Nome ou link (YouTube, Spotify…)"><button id="pedir-tocar" class="btn sec">🎶 Pedir</button></div>
       <div id="meus-pedidos"></div>
     </section>

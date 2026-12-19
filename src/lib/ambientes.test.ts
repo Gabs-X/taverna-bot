@@ -3,13 +3,31 @@ import { test } from 'node:test';
 import { lerComandoMusica } from './ambientes.ts';
 
 test('comandos de música do mapa: confere trilha, busca e volume', () => {
-  assert.deepEqual(lerComandoMusica({ acao: 'ambiente', tipo: 'masmorra' }), { acao: 'ambiente', tipo: 'masmorra' });
+  const masmorra = { id: 'masmorra', nome: '🕯️ Masmorra', busca: 'dungeon ambience dark music dnd 1 hour', loop: true };
+  assert.deepEqual(lerComandoMusica({ acao: 'ambiente', tipo: 'masmorra' }), { acao: 'trilha', trilha: masmorra });
+  assert.deepEqual(lerComandoMusica({ acao: 'trilha', id: 'masmorra' }), { acao: 'trilha', trilha: masmorra });
   assert.equal(lerComandoMusica({ acao: 'ambiente', tipo: 'disco' }), 'Trilha desconhecida.');
+  // Trilha da campanha: quem chama resolve o id.
+  const vilao = { id: 't7', nome: 'Vilão', busca: 'https://youtu.be/x', loop: false };
+  assert.deepEqual(lerComandoMusica({ acao: 'trilha', id: 't7' }, (id) => (id === 't7' ? vilao : undefined)), { acao: 'trilha', trilha: vilao });
+  assert.deepEqual(lerComandoMusica({ acao: 'tocar', busca: 'x', agora: 1 }), { acao: 'tocar', busca: 'x', agora: true });
+  assert.deepEqual(lerComandoMusica({ acao: 'remover', indice: 2 }), { acao: 'remover', indice: 2 });
+  assert.equal(lerComandoMusica({ acao: 'remover', indice: -1 }), 'Música inválida.');
+  assert.deepEqual(lerComandoMusica({ acao: 'limpar' }), { acao: 'limpar' });
   assert.deepEqual(lerComandoMusica({ acao: 'tocar', busca: '  Mamonas  ' }), { acao: 'tocar', busca: 'Mamonas' });
   assert.equal(lerComandoMusica({ acao: 'tocar', busca: ' ' }), 'Escreva o nome da música ou cole o link.');
   assert.deepEqual(lerComandoMusica({ acao: 'volume', volume: 250 }), { acao: 'volume', volume: 100 });
   assert.deepEqual(lerComandoMusica({ acao: 'pular' }), { acao: 'pular' });
   assert.equal(lerComandoMusica({ acao: 'explodir' }), 'Comando de música desconhecido.');
+});
+
+test('trilha nova da campanha: precisa de nome e link; playlist do Spotify não', async () => {
+  const { lerTrilhaNova } = await import('./ambientes.ts');
+  assert.deepEqual(lerTrilhaNova({ nome: '  Tema   do vilão ', busca: ' https://youtu.be/abc ' }), { nome: 'Tema do vilão', busca: 'https://youtu.be/abc', loop: true });
+  assert.deepEqual(lerTrilhaNova({ nome: 'Uma vez', busca: 'x', loop: false }), { nome: 'Uma vez', busca: 'x', loop: false });
+  assert.match(lerTrilhaNova({ nome: '', busca: 'x' }) as string, /nome/);
+  assert.match(lerTrilhaNova({ nome: 'a', busca: '' }) as string, /link/);
+  assert.match(lerTrilhaNova({ nome: 'a', busca: 'https://open.spotify.com/playlist/37i9dQ' }) as string, /Spotify/);
 });
 
 test('link do Spotify: reconhece o tipo e tira "título artista" da página da música', async () => {

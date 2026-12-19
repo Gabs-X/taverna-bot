@@ -457,27 +457,9 @@ function painelImersao() {
   }
   if (!estado.handouts.length && mestre) lista.append(el('div', 'mudo', 'Mostre uma imagem na tela de todos: carta, mapa do tesouro, retrato do vilão.'));
 
-  // Música da mesa (só o mestre controla; quem toca são os bardos, no PC de casa).
-  const m = estado.musica;
-  $('painel-musica').hidden = !mestre || !m;
-  if (!mestre || !m) return;
-  $('musica-status').textContent = !m.ponte ? '🔌 Os bardos estão sem ligação com o mapa (o PC da música está desligado?).'
-    : !m.temCall ? '🔇 A mesa ainda não tem call: abra a sessão com /sessao iniciar.'
-    : m.fila ? `🎶 ${m.fila.bardo}: ${m.fila.titulo || '…'}${m.fila.pausado ? ' (pausado)' : ''}` : '🎶 Nada tocando na call da mesa.';
-  const trilhas = $('musica-trilhas');
-  if (!trilhas.children.length) for (const a of m.ambientes) { const b = el('button', '', a.nome); b.dataset.id = a.id; b.onclick = () => musica({ acao: 'ambiente', tipo: a.id }); trilhas.append(b); }
-  for (const b of trilhas.children) b.classList.toggle('on', !!(m.fila && m.fila.ambiente === b.dataset.id));
-  if (m.fila && document.activeElement !== $('musica-volume')) $('musica-volume').value = m.fila.volume;
+  // Música da mesa: a barra "tocando agora" de todos e a gaveta 🎵 do mestre (30-musica.js).
+  painelMusica();
 }
-function musica(corpo) { return post('musica', corpo).then((r) => aviso(r.msg, 'ok', 2500)).catch(() => {}); }
-for (const b of document.querySelectorAll('[data-musica]')) b.onclick = () => musica({ acao: b.dataset.musica });
-$('musica-tocar').onclick = () => {
-  const v = $('musica-busca').value.trim();
-  if (!v) return mostrarErro('Escreva o nome da música ou cole o link.');
-  musica({ acao: 'tocar', busca: v }).then(() => ($('musica-busca').value = ''));
-};
-$('musica-busca').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('musica-tocar').onclick(); } });
-$('musica-volume').onchange = (e) => musica({ acao: 'volume', volume: Number(e.target.value) });
 $('handout-arquivo').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) return mostrarErro('Use uma imagem PNG, JPG, WEBP ou GIF.');

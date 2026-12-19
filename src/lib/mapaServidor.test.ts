@@ -332,22 +332,69 @@ test('ponte com os bardos: só entra com a chave, recebe o pedido do mestre e de
   const controle = new AbortController();
   const r = await fetch(`${base}/bardos/eventos`, { headers: { 'x-bardos': chave }, signal: controle.signal });
   const leitor = r.body!.getReader();
-  const pedido = chamar(M, 'musica', { acao: 'ambiente', tipo: 'taverna' });
   let texto = '';
-  while (!texto.includes('data:')) texto += new TextDecoder().decode((await leitor.read()).value);
-  const recebido = JSON.parse(texto.slice(texto.indexOf('data:') + 5).split('\n')[0]);
-  assert.equal(recebido.acao, 'ambiente');
-  assert.equal(recebido.tipo, 'taverna');
+  /** Espera o próximo pedido chegar aos bardos e responde como eles. */
+  const proximoPedido = async () => {
+    while (!texto.includes('data:')) texto += new TextDecoder().decode((await leitor.read()).value);
+    const linha = texto.slice(texto.indexOf('data:') + 5).split('\n')[0];
+    texto = texto.slice(texto.indexOf('data:') + 5 + linha.length);
+    return JSON.parse(linha);
+  };
+  const responder = (id: string, estadoFila: unknown[]) =>
+    fetch(`${base}/bardos/resposta`, { method: 'POST', headers: { 'x-bardos': chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ok: true, msg: 'Tocando', estado: estadoFila }) });
+
+  // O formato antigo ("ambiente") vira trilha.
+  const pedido = chamar(M, 'musica', { acao: 'ambiente', tipo: 'taverna' });
+  const recebido = await proximoPedido();
+  assert.equal(recebido.acao, 'trilha');
+  assert.equal(recebido.trilha.id, 'taverna');
+  assert.equal(recebido.trilha.loop, true);
   assert.equal(recebido.canalVozId, '300000000000000003');
   const estadoFila = [{ guildId: 'g', canalId: '300000000000000003', bardo: 'Claudinho', titulo: 'Taverna', pausado: false, volume: 35, ambiente: 'taverna' }];
-  await fetch(`${base}/bardos/resposta`, { method: 'POST', headers: { 'x-bardos': chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: recebido.id, ok: true, msg: 'Tocando', estado: estadoFila }) });
+  await responder(recebido.id, estadoFila);
   const resposta = await pedido;
   assert.equal(resposta.status, 200);
   assert.equal(resposta.corpo.msg, 'Tocando');
   const e = await estado(M);
   assert.equal(e.musica.ponte, true);
   assert.equal(e.musica.fila.bardo, 'Claudinho');
-  assert.equal((await estado('200000000000000002')).musica, null);
+  assert.equal(e.musica.tocando.trilhaNome, '🍺 Taverna');
+  // O jogador vê o que toca, mas não recebe as trilhas nem os controles.
+  const doJogador = (await estado('200000000000000002')).musica;
+  assert.equal(doJogador.tocando.titulo, 'Taverna');
+  assert.equal(doJogador.trilhas, undefined);
+
+  // Trilha da campanha: o mestre monta, toca e escolhe para o combate; o jogador não mexe.
+  assert.equal((await chamar('200000000000000002', 'musica/trilha/salvar', { nome: 'Vilão', busca: 'https://youtu.be/abc' })).status, 403);
+  const nova = await chamar(M, 'musica/trilha/salvar', { nome: 'Tema do vilão', busca: 'https://youtu.be/abc', loop: false });
+  assert.equal(nova.status, 200);
+  const idVilao = nova.corpo.id as string;
+  assert.ok((await estado(M)).musica.trilhas.some((t: any) => t.id === idVilao && t.minha && !t.loop));
+  const tocarVilao = chamar(M, 'musica', { acao: 'trilha', id: idVilao });
+  const pedVilao = await proximoPedido();
+  assert.deepEqual(pedVilao.trilha, { id: idVilao, nome: 'Tema do vilão', busca: 'https://youtu.be/abc', loop: false });
+  await responder(pedVilao.id, estadoFila);
+  assert.equal((await tocarVilao).status, 200);
+  assert.equal((await chamar(M, 'musica', { acao: 'trilha', id: 't999999' })).status, 400);
+
+  // Combate: a trilha escolhida toca ao começar e, no fim, volta a da cena (aqui a cena não tem: a música para).
+  assert.equal((await chamar(M, 'musica/combate', { trilha: 'nada' })).status, 400);
+  assert.equal((await chamar(M, 'musica/combate', { trilha: 'combate' })).status, 200);
+  assert.equal((await estado(M)).musica.combate, 'combate');
+  assert.equal((await chamar(M, 'combate/iniciar', {})).status, 200);
+  const pedCombate = await proximoPedido();
+  assert.equal(pedCombate.trilha.id, 'combate');
+  await responder(pedCombate.id, [{ ...estadoFila[0], ambiente: 'combate', titulo: 'Batalha' }]);
+  assert.equal((await chamar(M, 'combate/encerrar', {})).status, 200);
+  const pedFim = await proximoPedido();
+  assert.equal(pedFim.acao, 'parar');
+  await responder(pedFim.id, []);
+
+  // Apagar a trilha tira ela do combate.
+  await chamar(M, 'musica/combate', { trilha: idVilao });
+  assert.equal((await chamar(M, 'musica/trilha/apagar', { id: idVilao })).status, 200);
+  assert.equal((await estado(M)).musica.combate, '');
+  await chamar(M, 'musica/combate', { trilha: '' });
   controle.abort();
 });
 

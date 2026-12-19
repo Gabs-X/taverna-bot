@@ -17,7 +17,7 @@ import { PermissionFlagsBits,
   type GuildMember,
   type SendableChannels,
 } from 'discord.js';
-import { AMBIENTES, type Ambiente, type FilaTocando, type PedidoMusica, buscaDaPaginaSpotify, linkDoSpotify } from '../lib/ambientes.ts';
+import { AMBIENTES, type Ambiente, type FilaTocando, type PedidoMusica, type Trilha, buscaDaPaginaSpotify, ehLink, linkDoSpotify, trilhaPronta } from '../lib/ambientes.ts';
 import { FALAS_DRG } from '../lib/drg.ts';
 import { chaveMusica, escolherProxima, lembrar } from '../lib/radio.ts';
 import type { Comando, HandlerBotao } from '../tipos.ts';
@@ -35,8 +35,15 @@ type Sugestao = { title: string; author: string; durationMS: number; videoId: st
 type Radio = { semente: Track; historico: string[]; sugestoes: Sugestao[]; painelId?: string; buscando?: boolean };
 // O fim da lista do "a seguir" foge do estilo (de Mamonas Assassinas chega a Katy Perry): fica só com o começo.
 const MAX_SUGESTOES = 30;
-// ambiente: trilha da mesa de RPG (toca em loop, sem avisar cada volta).
-type Metadados = { canal: SendableChannels; radio?: Radio; ambiente?: string };
+// ambiente: trilha da mesa de RPG (toca em loop, sem avisar cada volta); trilha: a trilha inteira (para voltar a ela).
+// voltar: música pedida por cima de uma trilha; quando a fila acaba, a trilha volta sozinha.
+type Metadados = { canal: SendableChannels; radio?: Radio; ambiente?: string; trilha?: Trilha; voltar?: Trilha };
+
+// Quem quer saber quando a música muda (a ponte com o mapa avisa o Taverneiro na hora, sem esperar a próxima volta).
+let aoMudar: () => void = () => {};
+export const aoMudarMusica = (f: typeof aoMudar) => {
+  aoMudar = f;
+};
 
 // Tocadores: os bardos (Claudinho, Durgan...), ligados pelo src/bardos.ts. O Discord só deixa cada conta de bot
 // numa call por servidor: cada bardo é mais uma call tocando ao mesmo tempo. O primeiro bardo atende os comandos;
@@ -84,6 +91,9 @@ async function criarTocador(client: Client, nome: string): Promise<Tocador> {
 }
 
 function registrarEventos(player: Player) {
+  for (const ev of ['playerStart', 'playerPause', 'playerResume', 'audioTrackAdd', 'audioTracksAdd', 'audioTrackRemove', 'queueDelete', 'disconnect', 'volumeChange', 'emptyQueue'] as const) {
+    player.events.on(ev, () => aoMudar());
+  }
   player.events.on('playerStart', (fila: GuildQueue<Metadados>, faixa) => {
     if (fila.metadata.ambiente) return;
     const radio = fila.metadata.radio;
@@ -106,6 +116,10 @@ function registrarEventos(player: Player) {
   });
   player.events.on('emptyQueue', (fila: GuildQueue<Metadados>) => {
     if (fila.metadata.ambiente) return;
+    if (fila.metadata.voltar) {
+      voltarParaTrilha(fila).catch((e) => console.error('[mapa] voltar para a trilha:', (e as Error).message));
+      return;
+    }
     if (fila.metadata.radio) {
       // A busca antecipada falhou: tenta de novo e volta a tocar.
       encherRadio(fila)
@@ -556,7 +570,7 @@ export async function executarAmbiente(i: ChatInputCommandInteraction, tipo: Amb
       requestedBy: i.user.id,
       nodeOptions: {
         ...SEM_EFEITOS,
-        metadata: { canal: i.channel as SendableChannels, ambiente: tipo } satisfies Metadados,
+        metadata: { canal: i.channel as SendableChannels, ambiente: tipo, trilha: trilhaPronta(tipo) } satisfies Metadados,
         volume: 35,
         leaveOnEmpty: true,
         leaveOnEmptyCooldown: 60_000,
@@ -663,17 +677,110 @@ export const rockandstone: Comando = {
 // A música pedida pelo mapa não tem um canal de onde veio o comando: avisa no canal da campanha, ou fica quieta.
 const semCanal = { send: async () => undefined } as unknown as SendableChannels;
 
+const VOLUME_TRILHA = 35;
+const VOLUME_MUSICA = 70;
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Abaixa o volume aos poucos antes de trocar ou parar (na call, a troca fica menos brusca). */
+async function sumir(fila: GuildQueue<Metadados>) {
+  if (!fila.isPlaying() || fila.node.isPaused()) return;
+  const inicio = fila.node.volume;
+  for (let i = 1; i <= 6; i++) {
+    fila.node.setVolume(Math.round(inicio * (1 - i / 6)));
+    await esperar(150);
+  }
+}
+/** Sobe o volume aos poucos até o alvo (começa do 0). */
+async function surgir(fila: GuildQueue<Metadados>, alvo: number) {
+  for (let i = 1; i <= 6; i++) {
+    await esperar(150);
+    if (fila.deleted) return;
+    fila.node.setVolume(Math.round((alvo * i) / 6));
+  }
+}
+
+/**
+ * As faixas de uma trilha: playlist inteira, o vídeo do link, ou (busca por nome) o primeiro vídeo longo, de 20 min ou
+ * mais, para não trocar toda hora.
+ */
+async function faixasDaTrilha(t: Tocador, trilha: Trilha): Promise<{ faixas: Track[]; playlist: boolean }> {
+  const busca = await resolverBusca(trilha.busca);
+  const r = await t.player.search(busca).catch(() => null);
+  if (!r?.tracks.length) throw new Error(`Não achei a trilha ${trilha.nome} agora. Tente de novo daqui a pouco.`);
+  if (r.playlist) return { faixas: r.tracks.slice(0, 200), playlist: true };
+  if (ehLink(busca)) return { faixas: [r.tracks[0]], playlist: false };
+  return { faixas: [r.tracks.find((x) => x.durationMS >= 20 * 60_000) ?? r.tracks[0]], playlist: false };
+}
+const repeticao = (trilha: Trilha, playlist: boolean) => (!trilha.loop ? QueueRepeatMode.OFF : playlist ? QueueRepeatMode.QUEUE : QueueRepeatMode.TRACK);
+
+/** Toca a trilha na call, no lugar do que estiver tocando nela (com a troca suave). */
+async function tocarTrilha(t: Tocador, canalVoz: unknown, canal: SendableChannels, guildId: string, trilha: Trilha) {
+  const { faixas, playlist } = await faixasDaTrilha(t, trilha);
+  const atual = t.player.nodes.get<Metadados>(guildId);
+  if (atual) {
+    await sumir(atual);
+    atual.delete();
+  }
+  const { queue } = await t.player.play(canalVoz as CanalDoPlayer, faixas[0], {
+    nodeOptions: {
+      ...SEM_EFEITOS, metadata: { canal, ambiente: trilha.id, trilha } satisfies Metadados,
+      volume: 0, leaveOnEmpty: true, leaveOnEmptyCooldown: 60_000, leaveOnEnd: false,
+    },
+  });
+  if (faixas.length > 1) queue.addTrack(faixas.slice(1));
+  queue.setRepeatMode(repeticao(trilha, playlist));
+  void surgir(queue as GuildQueue<Metadados>, VOLUME_TRILHA);
+}
+
+/** A música pedida por cima da trilha acabou: a trilha volta na mesma call, sem sair e entrar de novo. */
+async function voltarParaTrilha(fila: GuildQueue<Metadados>) {
+  const trilha = fila.metadata.voltar!;
+  const t = tocadores.find((x) => x.player === fila.player);
+  if (!t) return;
+  const { faixas, playlist } = await faixasDaTrilha(t, trilha);
+  if (fila.deleted || fila.isPlaying()) return;
+  delete fila.metadata.voltar;
+  fila.metadata.ambiente = trilha.id;
+  fila.metadata.trilha = trilha;
+  fila.node.setVolume(0);
+  fila.addTrack(faixas);
+  fila.setRepeatMode(repeticao(trilha, playlist));
+  await fila.node.play();
+  void surgir(fila, VOLUME_TRILHA);
+  console.log(`[mapa] de volta à trilha ${trilha.nome} pelo ${t.nome}`);
+}
+
 /** Executa o que o mestre pediu no mapa, na call da mesa. Devolve o texto para o aviso na página; erro sai como exceção. */
 export async function executarDoMapa(p: PedidoMusica): Promise<string> {
   const filaDaCall = filasDo(p.guildId).find((f) => f.channel?.id === p.canalVozId);
-  if (p.acao !== 'ambiente' && p.acao !== 'tocar') {
+  if (p.acao !== 'ambiente' && p.acao !== 'trilha' && p.acao !== 'tocar') {
     if (!filaDaCall) throw new Error('Não tem nada tocando na call da mesa.');
-    if (p.acao === 'pausar') filaDaCall.node.setPaused(true);
-    if (p.acao === 'continuar') filaDaCall.node.setPaused(false);
-    if (p.acao === 'pular') filaDaCall.node.skip();
-    if (p.acao === 'parar') filaDaCall.delete();
-    if (p.acao === 'volume') filaDaCall.node.setVolume(p.volume);
-    return { pausar: '⏸️ Música pausada.', continuar: '▶️ Música de volta.', pular: '⏭️ Pulei.', parar: '⏹️ Música desligada.', volume: `🔊 Volume ${p.acao === 'volume' ? p.volume : ''}.` }[p.acao];
+    switch (p.acao) {
+      case 'pausar':
+        filaDaCall.node.setPaused(true);
+        return '⏸️ Música pausada.';
+      case 'continuar':
+        filaDaCall.node.setPaused(false);
+        return '▶️ Música de volta.';
+      case 'pular':
+        filaDaCall.node.skip();
+        return '⏭️ Pulei.';
+      case 'parar':
+        await sumir(filaDaCall);
+        filaDaCall.delete();
+        return '⏹️ Música desligada.';
+      case 'volume':
+        filaDaCall.node.setVolume(p.volume);
+        return `🔊 Volume ${p.volume}.`;
+      case 'limpar':
+        filaDaCall.tracks.clear();
+        return '🧹 Fila limpa.';
+      case 'remover': {
+        const tirada = filaDaCall.removeTrack(p.indice);
+        if (!tirada) throw new Error('Essa música já saiu da fila.');
+        return `🗑️ ${tirada.title} saiu da fila.`;
+      }
+    }
   }
   const t = tocadorPara(p.guildId, p.canalVozId);
   if (typeof t === 'string') throw new Error('Todos os bardos estão ocupados em outras calls.');
@@ -686,56 +793,78 @@ export async function executarDoMapa(p: PedidoMusica): Promise<string> {
   const texto = p.canalTextoId ? await t.client.channels.fetch(p.canalTextoId).catch(() => null) : null;
   const canal = texto?.isTextBased() && 'send' in texto ? (texto as SendableChannels) : semCanal;
 
-  if (p.acao === 'ambiente') {
-    const ambiente = AMBIENTES[p.tipo];
-    const busca = await t.player.search(ambiente.busca).catch(() => null);
-    const faixa = busca?.tracks.find((x) => x.durationMS >= 20 * 60_000) ?? busca?.tracks[0];
-    if (!faixa) throw new Error('Não achei uma trilha agora. Tente de novo daqui a pouco.');
-    t.player.nodes.get(p.guildId)?.delete();
-    const { queue } = await t.player.play(canalVoz as unknown as CanalDoPlayer, faixa, {
-      nodeOptions: { ...SEM_EFEITOS, metadata: { canal, ambiente: p.tipo } satisfies Metadados, volume: 35, leaveOnEmpty: true, leaveOnEmptyCooldown: 60_000, leaveOnEnd: false },
-    });
-    queue.setRepeatMode(QueueRepeatMode.TRACK);
-    console.log(`[mapa] trilha ${p.tipo} pelo ${t.nome}`);
-    return `${ambiente.nome}: trilha tocando em loop pelo ${t.nome}.`;
+  // Trilha (o formato antigo "ambiente" é uma das prontas).
+  if (p.acao === 'ambiente' || p.acao === 'trilha') {
+    const trilha = p.acao === 'trilha' ? p.trilha : trilhaPronta(p.tipo);
+    await tocarTrilha(t, canalVoz, canal, p.guildId, trilha);
+    console.log(`[mapa] trilha ${trilha.nome} pelo ${t.nome}`);
+    return `${trilha.nome}: trilha tocando${trilha.loop ? ' em loop' : ''} pelo ${t.nome}.`;
   }
 
-  if (p.acao !== 'tocar') throw new Error('Comando desconhecido.');
-  // Tocar: igual ao /tocar (o player entende nome, link do YouTube/Spotify/SoundCloud e playlist).
-  // Com trilha de ambiente na call, a música substitui a trilha; senão entra na fila.
+  // Tocar: igual ao /tocar (o player entende nome, link do YouTube/Spotify/SoundCloud e playlist). Por cima de uma
+  // trilha, a trilha sai e volta sozinha quando a fila acabar. Com "agora", entra na frente da fila e já toca.
   const busca = await resolverBusca(p.busca);
-  if (filaDaCall?.metadata.ambiente) filaDaCall.delete();
+  const achou = await t.player.search(busca).catch(() => null);
+  if (!achou?.tracks.length) throw new Error('Não achei nada com essa busca (ou o link não é suportado).');
+  let voltar = filaDaCall?.metadata.voltar;
+  if (filaDaCall?.metadata.ambiente) {
+    voltar = filaDaCall.metadata.trilha ?? voltar;
+    await sumir(filaDaCall);
+    filaDaCall.delete();
+  }
+  const filaMusica = filaDaCall && !filaDaCall.deleted ? filaDaCall : null;
+  const jaTocava = !!filaMusica?.currentTrack;
+  const nomeDe = achou.playlist ? `${achou.tracks.length} músicas de ${achou.playlist.title}` : achou.tracks[0].title;
   try {
-    const { track, searchResult } = await t.player.play(canalVoz as unknown as CanalDoPlayer, busca, {
-      nodeOptions: { ...SEM_EFEITOS, metadata: { canal } satisfies Metadados, volume: 70, leaveOnEmpty: true, leaveOnEmptyCooldown: 60_000, leaveOnEnd: true, leaveOnEndCooldown: 120_000 },
+    if (filaMusica && p.agora) {
+      achou.tracks.slice(0, 200).forEach((faixa, i) => filaMusica.insertTrack(faixa, i));
+      if (filaMusica.isPlaying()) filaMusica.node.skip();
+      else await filaMusica.node.play();
+      return `▶️ ${nomeDe} tocando agora pelo ${t.nome}.`;
+    }
+    await t.player.play(canalVoz as unknown as CanalDoPlayer, achou, {
+      nodeOptions: {
+        ...SEM_EFEITOS, metadata: { canal, ...(voltar ? { voltar } : {}) } satisfies Metadados,
+        volume: VOLUME_MUSICA, leaveOnEmpty: true, leaveOnEmptyCooldown: 60_000, leaveOnEnd: true, leaveOnEndCooldown: 120_000,
+      },
     });
-    return searchResult.playlist
-      ? `📃 ${searchResult.tracks.length} músicas de ${searchResult.playlist.title} na fila pelo ${t.nome}.`
-      : `🎵 ${track.title} na fila pelo ${t.nome}.`;
+    return `${achou.playlist ? '📃' : '🎵'} ${nomeDe} ${jaTocava ? 'na fila' : 'tocando'} pelo ${t.nome}${voltar && !jaTocava ? ` (depois volta ${voltar.nome})` : ''}.`;
   } catch (erro) {
     console.error('[mapa] tocar:', p.busca, erro);
-    throw new Error('Não achei nada com essa busca (ou o link não é suportado).');
+    throw new Error('Não consegui tocar isso (o link pode não ser suportado).');
   }
 }
 
-/** O que está tocando em cada call (para o mapa mostrar ao mestre). */
 /** IDs dos bardos (as contas que tocam), para o Taverneiro liberar a call das mesas para eles. */
 export const idsDosBardos = () => tocadores.map((t) => t.client.user?.id).filter((id): id is string => !!id);
 
+/** O que está tocando em cada call (para o mapa mostrar à mesa): a faixa, o andamento, a trilha e as próximas. */
 export function filasTocando(): FilaTocando[] {
   return tocadores.flatMap((t) =>
     [...t.player.nodes.cache.values()]
       .filter((f) => f.channel)
       .map((f) => {
         const fila = f as GuildQueue<Metadados>;
+        const faixa = fila.currentTrack;
+        const trilha = fila.metadata.trilha;
         return {
           guildId: fila.guild.id,
           canalId: fila.channel!.id,
           bardo: t.nome,
-          titulo: fila.currentTrack?.title ?? null,
+          titulo: faixa?.title ?? null,
           pausado: fila.node.isPaused(),
           volume: fila.node.volume,
           ambiente: fila.metadata.ambiente ?? null,
+          trilhaNome: fila.metadata.ambiente ? (trilha?.nome ?? null) : null,
+          autor: faixa?.author ?? null,
+          url: faixa?.url ?? null,
+          miniatura: faixa?.thumbnail || null,
+          duracaoMs: faixa?.durationMS ?? 0,
+          posicaoMs: faixa ? fila.node.playbackTime : 0,
+          // Trilha em playlist: as próximas são da trilha, não interessam ao mestre.
+          proximas: fila.metadata.ambiente ? [] : fila.tracks.toArray().slice(0, 15).map((x) => x.title),
+          restantes: fila.metadata.ambiente ? 0 : fila.tracks.size,
+          voltaPara: fila.metadata.voltar?.nome ?? null,
         };
       }),
   );

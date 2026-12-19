@@ -3,7 +3,8 @@
 // roteiro da sessão, bestiário com encontros e pedidos de música dos jogadores.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { db } from '../db.ts';
-import { ehAmbiente, type ComandoMusica } from '../lib/ambientes.ts';
+import type { ComandoMusica } from '../lib/ambientes.ts';
+import { acharTrilha } from './mapaMusica.ts';
 import { type Adversario, notasDoAdversario, sugerirEncontro, CUSTO_TIPO, pontosDeBatalha, custoDe } from '../lib/bestiario.ts';
 import { BESTIARIO_DND, casasDoTamanho, juntarBestiarioDnd, dificuldadeDoEncontro, nivelDeEncontro, neDoGrupo, notasDoMonstro, sugerirEncontroDnd, filtrarPorTerreno, type MonstroDnd } from '../lib/bestiarioDnd.ts';
 import { rolar } from '../lib/dados.ts';
@@ -417,7 +418,7 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     if (cena && !db.prepare('SELECT 1 FROM mapa_cenas WHERE id = ? AND campanha_id = ?').get(cena, c.id)) return erro(404, 'Cena não encontrada.');
     const handout = b.handout_id ? Number(b.handout_id) : null;
     if (handout && !db.prepare('SELECT 1 FROM mapa_handouts WHERE id = ? AND campanha_id = ?').get(handout, c.id)) return erro(404, 'Handout não encontrado.');
-    const ambiente = b.ambiente && ehAmbiente(b.ambiente) ? String(b.ambiente) : null;
+    const ambiente = b.ambiente && acharTrilha(c.id, b.ambiente) ? String(b.ambiente) : null;
     const musica = ambiente ? null : String(b.musica ?? '').trim().slice(0, 200) || null;
     const notas = String(b.notas ?? '').slice(0, 1000);
     if (acao === 'roteiro/editar') {
@@ -468,8 +469,12 @@ export async function tratarMesa(m: Mesa, acao: string, b: Record<string, unknow
     const feitos: string[] = [], avisos: string[] = [];
     if (p.cena_id) (await m.abrirCena(p.cena_id)) ? feitos.push('cena') : avisos.push('a cena foi apagada');
     if (p.ambiente || p.musica) {
-      const r = await m.tocar(p.ambiente && ehAmbiente(p.ambiente) ? { acao: 'ambiente', tipo: p.ambiente } : { acao: 'tocar', busca: p.musica! });
-      r.ok ? feitos.push('música') : avisos.push(r.msg);
+      const trilha = acharTrilha(c.id, p.ambiente);
+      if (!trilha && !p.musica) avisos.push('a trilha foi apagada');
+      else {
+        const r = await m.tocar(trilha ? { acao: 'trilha', trilha } : { acao: 'tocar', busca: p.musica! });
+        r.ok ? feitos.push('música') : avisos.push(r.msg);
+      }
     }
     if (p.handout_id) m.mostrarHandout(p.handout_id) ? feitos.push('handout') : avisos.push('o handout foi apagado');
     db.prepare('UPDATE campanha_roteiro SET feito = 1 WHERE id = ?').run(p.id);
