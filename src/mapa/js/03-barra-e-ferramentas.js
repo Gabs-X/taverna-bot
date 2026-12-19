@@ -6,7 +6,7 @@ const DOCK = [
   { k: 'fichadnd', ico: '📜', nome: 'Ficha completa', acao: () => abrirFichaDnd(minhaPeca().id), ver: () => estado.campanha.sistema === 'dnd' && !!(minhaPeca() && minhaPeca().ficha) },
   { k: 'magias', ico: '✨', nome: 'Magias', acao: () => abrirGrimorio(estado.voce.id), ver: () => estado.campanha.sistema === 'dnd' && !!(minhaPeca() && ehConjuradorDnd(minhaPeca().ficha)) },
   { k: 'descanso', ico: '🏕️', nome: 'Descansar', acao: () => abrirDescanso(), ver: () => !!(minhaPeca() && minhaPeca().ficha) },
-  { k: 'livro', ico: '📖', nome: 'Livro de regras (L)', acao: () => abrirLivro(), ver: () => !!estado.livro },
+  { k: 'livro', ico: '📖', nome: 'Livros da mesa (L)', acao: () => abrirLivro(), ver: () => !!estado.livro },
   { k: 'grupo', ico: '💰', nome: 'Grupo: ouro e inventário', secs: ['painel-grupo'] },
   { k: 'notas', ico: '📝', nome: 'Anotações (minhas e do grupo)', secs: ['painel-notas'] },
   { k: 'personagens', ico: '👥', nome: 'Personagens', secs: ['painel-personagens'] },

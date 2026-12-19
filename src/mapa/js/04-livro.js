@@ -1,21 +1,74 @@
-// ---------- Livro de regras ----------
-// Leitor próprio com PDF.js: busca só os pedaços de cada página (Range), vira a página na hora e funciona no celular.
-// Em tela larga, o livro fica aberto (duas páginas, como impresso: a 1 sozinha à direita, depois 2-3, 4-5...).
+// ---------- Livros da mesa ----------
+// Biblioteca: o principal (Livro do Jogador no D&D, o livro de regras no Daggerheart) e os outros que o mestre põe
+// (Livro do Mestre, dos Monstros, suplementos...). As páginas citadas pelas fichas e pelo chat sem nome de livro são do
+// principal. Leitor próprio com PDF.js: busca só os pedaços de cada página (Range), vira a página na hora e funciona no
+// celular. Em tela larga, o livro fica aberto (duas páginas, como impresso: a 1 sozinha à direita, depois 2-3, 4-5...).
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/';
-const chaveMarcadores = 'mapa_livro_' + ID;
-const lerMarcadores = () => { try { return JSON.parse(localStorage.getItem(chaveMarcadores) || '[]').filter((m) => m && m.p > 0); } catch { return []; } };
-const gravarMarcadores = (l) => { try { localStorage.setItem(chaveMarcadores, JSON.stringify(l.slice(0, 60))); } catch {} };
-const mb = (n) => (n / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' MB';
-const livro = { url: '', doc: null, abrindo: null, pagina: 1, zoom: 1, tarefas: [], textos: [], busca: 0, umaPagina: false, sumario: undefined, vez: 0 };
+const mb = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' MB');
+const livro = { id: '', url: '', doc: null, abrindo: null, pagina: 1, zoom: 1, tarefas: [], textos: [], busca: 0, umaPagina: false, sumario: undefined, vez: 0 };
 try { livro.umaPagina = localStorage.getItem('mapa_livro_modo') === 'uma'; } catch {}
+const livrosDaMesa = () => (estado && (estado.livros || (estado.livro ? [estado.livro] : []))) || [];
+/** O livro aberto no leitor (ou o principal, se ainda não abriu nenhum ou o aberto saiu da mesa). */
+const livroAtual = () => { const l = livrosDaMesa(); return l.find((x) => x.id === livro.id) || l.find((x) => x.principal) || l[0] || null; };
+// Marcadores de cada livro (os do principal ficam na chave de sempre).
+const chaveMarcadores = () => { const a = livroAtual(); return 'mapa_livro_' + ID + (a && !a.principal ? '_' + a.id : ''); };
+const lerMarcadores = () => { try { return JSON.parse(localStorage.getItem(chaveMarcadores()) || '[]').filter((m) => m && m.p > 0); } catch { return []; } };
+const gravarMarcadores = (l) => { try { localStorage.setItem(chaveMarcadores(), JSON.stringify(l.slice(0, 60))); } catch {} };
 
 function painelLivro() {
-  const l = estado.livro;
+  const livros = livrosDaMesa(), mestre = estado.voce.mestre;
   $('f-livro').hidden = true; // o livro abre pela barra de ícones (e pela tecla L)
-  $('painel-livro').hidden = !estado.voce.mestre;
-  $('livro-status').textContent = l ? '✅ Livro na mesa (' + mb(l.tamanho) + ').' : 'Nenhum livro ainda. Envie o PDF das regras para a mesa consultar.';
-  $('livro-abrir').hidden = !l; $('livro-tirar').hidden = !l;
-  if (!l && !$('modal-livro').hidden) $('modal-livro').hidden = true;
+  $('painel-livro').hidden = !mestre;
+  if (!livros.length && !$('modal-livro').hidden) $('modal-livro').hidden = true;
+  // Troca de livro dentro do leitor (todo mundo).
+  const sel = $('ml-qual'), atual = livroAtual();
+  sel.hidden = livros.length < 2;
+  sel.textContent = '';
+  for (const l of livros) sel.append(new Option('📚 ' + l.nome, l.id));
+  if (atual) sel.value = atual.id;
+  if (atual) $('ml-titulo').textContent = atual.nome;
+  if (!mestre) return;
+  $('livro-status').textContent = 'Nenhum livro ainda. Envie o PDF das regras: o primeiro vira o livro principal (o das páginas citadas nas fichas).';
+  $('livro-status').hidden = !!livros.length;
+  $('livro-nome').placeholder = livros.some((l) => l.principal) ? 'Nome (ex.: Livro dos Monstros)' : 'Nome (opcional: o primeiro é o principal)';
+  const box = $('livro-lista'); box.textContent = '';
+  for (const l of livros) {
+    const d = el('div', 'passo-rot livro-item');
+    const info = el('div', 'info');
+    info.append(el('b', '', (l.principal ? '📕 ' : '📘 ') + l.nome), el('small', '', mb(l.tamanho) + (l.principal ? ' · principal (as fichas citam este)' : '')));
+    const abrir = el('button', 'btn sec', '📖'); abrir.title = 'Abrir'; abrir.onclick = () => abrirLivro(undefined, l.id);
+    const ren = el('button', 'btn sec', '✏️'); ren.title = 'Renomear (usa o nome escrito abaixo)';
+    ren.onclick = () => {
+      const nome = $('livro-nome').value.trim();
+      if (!nome) { $('livro-nome').focus(); return aviso('Escreva o novo nome no campo abaixo e clique em ✏️.', '', 3500); }
+      post('livro/renomear', { id: l.id, nome }).then(() => ($('livro-nome').value = '')).catch(() => {});
+    };
+    const troca = el('label', 'btn sec', '⤴'); troca.title = 'Trocar o PDF deste livro';
+    const arq = el('input'); arq.type = 'file'; arq.accept = 'application/pdf'; arq.hidden = true;
+    arq.onchange = () => { const f = arq.files[0]; arq.value = ''; if (f) enviarLivro(f, { id: l.id }); };
+    troca.append(arq);
+    const tirar = el('button', 'btn perigo', '🗑'); tirar.title = 'Tirar da mesa (clique duas vezes)';
+    tirar.onclick = () => {
+      if (!tirar.dataset.armado) { tirar.dataset.armado = '1'; tirar.textContent = '❗'; setTimeout(() => { delete tirar.dataset.armado; tirar.textContent = '🗑'; }, 4000); return; }
+      post('livro/remover', { id: l.id }).then(() => aviso('📕 ' + l.nome + ' saiu da mesa.', 'ok')).catch(() => {});
+    };
+    d.append(info, abrir, ren, troca, tirar); box.append(d);
+  }
+}
+
+/** Envia um PDF: novo (com o nome) ou no lugar de um que já está na mesa (id). */
+async function enviarLivro(arq, { id, nome } = {}) {
+  if (arq.size > 95 * 1024 * 1024) return aviso('Esse PDF tem ' + mb(arq.size) + ': pelo mapa vão até 95 MB. Livros maiores são copiados direto no servidor.', 'erro');
+  aviso('📖 Enviando o livro (' + mb(arq.size) + ')…', '', 60000);
+  const cab = { 'Content-Type': 'application/pdf' };
+  if (id) cab['X-Livro-Id'] = id;
+  if (nome) cab['X-Livro-Nome'] = encodeURIComponent(nome);
+  try {
+    const r = await post('livro', undefined, { headers: cab, body: arq });
+    aviso('📖 Livro na mesa!', 'ok');
+    $('livro-nome').value = '';
+    if (r.id && r.id === livro.id) { livro.url = ''; livro.doc = null; } // trocou o PDF do livro aberto
+  } catch {}
 }
 
 function desenharMarcadores() {
@@ -30,7 +83,7 @@ const carregandoLivro = (txt) => { $('ml-carregando').hidden = !txt; if (txt) $(
 
 /** Carrega o PDF.js e abre o documento (uma vez por versão do livro). */
 async function documentoDoLivro() {
-  const l = estado.livro;
+  const l = livroAtual();
   if (livro.doc && livro.url === l.url) return livro.doc;
   if (livro.abrindo && livro.url === l.url) return livro.abrindo;
   livro.url = l.url; livro.doc = null; livro.textos = []; livro.sumario = undefined;
@@ -103,13 +156,24 @@ async function mostrarPagina(sentido) {
   for (const a of document.querySelectorAll('.achado')) a.classList.toggle('atual', Number(a.dataset.p) === esq || Number(a.dataset.p) === dir);
 }
 
-/** Abre a janela do livro (na página pedida, se houver). */
-async function abrirLivro(pagina) {
-  if (!estado || !estado.livro) return aviso('Esta mesa ainda não tem o livro de regras.', 'erro');
+/**
+ * Abre a janela do livro (na página pedida, se houver). id: qual livro; sem id, com página, é o principal (as fichas
+ * citam ele); sem id nem página, o último aberto.
+ */
+async function abrirLivro(pagina, id) {
+  if (!livrosDaMesa().length) return aviso('Esta mesa ainda não tem livro de regras.', 'erro');
+  const antes = livroAtual();
+  if (id) livro.id = id;
+  else if (pagina) livro.id = (livrosDaMesa().find((x) => x.principal) || livrosDaMesa()[0]).id;
+  const agora = livroAtual();
+  livro.id = agora.id;
+  if (!antes || antes.id !== agora.id) { if (!pagina) livro.pagina = 1; livro.sumario = undefined; fecharLateralLivro(); }
+  $('ml-titulo').textContent = agora.nome;
+  $('ml-qual').value = agora.id;
   $('modal-livro').hidden = false;
   desenharMarcadores();
   if (pagina) livro.pagina = Math.max(1, Math.floor(Number(pagina)));
-  if (!livro.doc || livro.url !== estado.livro.url) carregandoLivro('Abrindo o livro…');
+  if (!livro.doc || livro.url !== agora.url) carregandoLivro('Abrindo o livro…');
   try { await documentoDoLivro(); } catch (e) { carregandoLivro('Não consegui abrir o livro. Feche e tente de novo.'); console.error(e); return; }
   await mostrarPagina();
   $('ml-folha').scrollTop = 0;
@@ -127,6 +191,7 @@ const virar = (d) => {
 };
 
 // ----- Painel lateral: sumário e busca -----
+function fecharLateralLivro() { livro.busca++; $('ml-lateral').hidden = true; }
 function abrirLateral(titulo) {
   $('ml-lateral').hidden = false; $('ml-lateral-titulo').textContent = titulo; $('ml-resultados').textContent = '';
   setTimeout(() => mostrarPagina().catch(() => {}), 220); // o espaço do livro mudou
@@ -203,7 +268,7 @@ async function procurarNoLivro(termo) {
 // ----- Controles -----
 $('f-livro').onclick = () => abrirLivro();
 new MutationObserver(() => { if (!$('modal-livro').hidden) return; $('modal-livro').querySelector('.caixa').classList.remove('cheia'); $('ml-cheia').classList.remove('on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }).observe($('modal-livro'), { attributes: true, attributeFilter: ['hidden'] });
-$('livro-abrir').onclick = () => abrirLivro();
+$('ml-qual').onchange = () => abrirLivro(undefined, $('ml-qual').value);
 $('ml-ant').onclick = () => virar(-1);
 $('ml-prox').onclick = () => virar(1);
 $('ml-virar-ant').onclick = () => virar(-1);
@@ -279,9 +344,10 @@ $('ml-marcar').onclick = () => {
 $('ml-desmarcar').onclick = () => { const p = Number($('ml-marcadores').value); gravarMarcadores(lerMarcadores().filter((m) => m.p !== p)); desenharMarcadores(); mostrarPagina().catch(() => {}); };
 $('ml-mesa').onclick = () => {
   const p = livro.pagina, marcador = lerMarcadores().find((m) => m.p === p);
-  enviar('📖 Livro p. ' + p + (marcador ? ' · ' + marcador.nome : '')).then(() => aviso('📣 Página ' + p + ' enviada para a mesa.', 'ok', 2500)).catch(() => {});
+  const qual = livroAtual();
+  enviar('📖 ' + (qual && !qual.principal ? qual.nome : 'Livro') + ' p. ' + p + (marcador ? ' · ' + marcador.nome : '')).then(() => aviso('📣 Página ' + p + ' enviada para a mesa.', 'ok', 2500)).catch(() => {});
 };
-$('ml-aba').onclick = () => { if (estado && estado.livro) window.open(estado.livro.url + '#page=' + livro.pagina, '_blank', 'noopener'); };
+$('ml-aba').onclick = () => { const l = livroAtual(); if (l) window.open(l.url + '#page=' + livro.pagina, '_blank', 'noopener'); };
 // Setas viram a página com o livro aberto (fora das caixas de texto).
 addEventListener('keydown', (e) => {
   if ($('modal-livro').hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) return;
@@ -300,16 +366,11 @@ $('ml-folha').addEventListener('touchend', (e) => {
 let esperaTamanho = 0;
 addEventListener('resize', () => { if ($('modal-livro').hidden) return; clearTimeout(esperaTamanho); esperaTamanho = setTimeout(() => mostrarPagina().catch(() => {}), 150); });
 
-$('livro-arquivo').onchange = async (e) => {
+// Livro novo: o nome vem do campo (sem nome e sem principal na mesa, vira o principal).
+$('livro-arquivo').onchange = (e) => {
   const arq = e.target.files[0]; e.target.value = '';
   if (!arq) return;
-  if (arq.size > 95 * 1024 * 1024) return aviso('Esse PDF tem ' + mb(arq.size) + ': pelo mapa vão até 95 MB. Livros maiores são copiados direto no servidor.', 'erro');
-  aviso('📖 Enviando o livro (' + mb(arq.size) + ')…', '', 60000);
-  try { await post('livro', undefined, { headers: { 'Content-Type': 'application/pdf' }, body: arq }); aviso('📖 Livro na mesa!', 'ok'); } catch {}
-};
-$('livro-tirar').onclick = () => {
-  const b = $('livro-tirar');
-  if (!b.dataset.armado) { b.dataset.armado = '1'; b.textContent = 'Tirar mesmo?'; setTimeout(() => { delete b.dataset.armado; b.textContent = 'Tirar'; }, 4000); return; }
-  delete b.dataset.armado; b.textContent = 'Tirar';
-  post('livro/remover', {}).catch(() => {});
+  const nome = $('livro-nome').value.trim(), temPrincipal = livrosDaMesa().some((x) => x.principal);
+  if (!nome && temPrincipal) { $('livro-nome').focus(); return aviso('Dê um nome ao livro (ex.: Livro dos Monstros) antes de enviar.', 'erro'); }
+  enviarLivro(arq, temPrincipal ? { nome } : { id: 'jogador', nome });
 };

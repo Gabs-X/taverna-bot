@@ -213,10 +213,11 @@
       <div class="linha" id="linha-novo-handout"><input id="handout-titulo" type="text" maxlength="60" placeholder="Título (ex.: Carta do vilão)"><label class="btn sec" for="handout-arquivo">📜 Mostrar</label><input id="handout-arquivo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
     </section>
     <section id="painel-livro" hidden>
-      <h2>Livro de regras</h2>
+      <h2>Livros da mesa</h2>
       <div class="mudo" id="livro-status"></div>
-      <div class="linha"><label class="btn sec" for="livro-arquivo">📖 Enviar PDF</label><input id="livro-arquivo" type="file" accept="application/pdf" hidden><button class="btn sec" id="livro-abrir">Abrir</button><span style="flex:1"></span><button class="btn perigo" id="livro-tirar">Tirar</button></div>
-      <div class="mudo" style="margin-top:6px">Todo mundo da mesa consulta pelo botão 📖 do mapa. Pelo mapa vão PDFs de até 95 MB; livros maiores são copiados direto no servidor.</div>
+      <div id="livro-lista"></div>
+      <div class="linha" id="livro-novo"><input id="livro-nome" type="text" maxlength="60" placeholder="Nome (ex.: Livro dos Monstros)"><label class="btn sec" for="livro-arquivo">📖 Enviar PDF</label><input id="livro-arquivo" type="file" accept="application/pdf" hidden></div>
+      <div class="mudo" style="margin-top:6px">Livro do Jogador, Livro do Mestre, Livro dos Monstros, suplementos... Todo mundo da mesa consulta pelo botão 📖 do mapa e troca de livro lá dentro. Pelo mapa vão PDFs de até 95 MB; livros maiores são copiados direto no servidor.</div>
     </section>
     <section id="painel-cenarios" hidden>
       <h2>Cenários</h2>
@@ -481,7 +482,7 @@
   <div class="caixa livro">
     <button class="fechar" data-fecha="modal-livro" title="Fechar (Esc)">✕</button>
     <div class="livro-topo">
-      <div class="livro-titulo"><span class="selo-livro">📖</span><div><h2 id="ml-titulo">Livro de regras</h2><small id="ml-sub">← → viram a página · rodinha dá zoom · arraste para mover · duplo clique volta</small></div></div>
+      <div class="livro-titulo"><span class="selo-livro">📖</span><div><h2 id="ml-titulo">Livro de regras</h2><select id="ml-qual" title="Trocar de livro" hidden></select><small id="ml-sub">← → viram a página · rodinha dá zoom · arraste para mover · duplo clique volta</small></div></div>
       <div class="livro-barra">
         <div class="grupo">
           <button class="btn sec" id="ml-ant" title="Voltar (←)">◀</button>

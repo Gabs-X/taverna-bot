@@ -1,7 +1,7 @@
 // Arquivos do mapa: endereço público, segredo das assinaturas, imagens (mapas, fotos, peças, handouts), o livro de
 // regras em PDF (entregue em pedaços) e as imagens das cartas do Daggerheart. Separado do mapa.ts, que fica com as rotas.
 import { createHmac, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { db } from '../db.ts';
 import { CARTA } from '../lib/cartasDH.ts';
@@ -76,20 +76,78 @@ export function servirZipMine(res: ServerResponse, arquivo: string) {
   createReadStream(caminho).pipe(res);
 }
 
-// ---------- Livro de regras (um PDF por servidor e sistema, consultado pelo mapa) ----------
+// ---------- Livros da mesa (PDFs por servidor e sistema, consultados pelo mapa) ----------
+// O principal ("jogador": Livro do Jogador no D&D, o livro de regras no Daggerheart) é <servidor>-<sistema>.pdf, como
+// sempre foi. Os outros (Livro do Mestre, Livro dos Monstros, suplementos...) são <servidor>-<sistema>--<id>.pdf, e os
+// nomes ficam em <servidor>-<sistema>.livros.json. Um PDF copiado direto para a pasta com esse nome já aparece no mapa.
 
 export const PASTA_LIVROS = 'dados/livros';
 // O túnel da Cloudflare recusa envios acima de 100 MB; livros maiores são copiados direto para dados/livros.
 export const LIMITE_LIVRO = 95 * 1024 * 1024;
-export const arquivoLivro = (c: { guild_id: string; sistema: string }) => `${PASTA_LIVROS}/${c.guild_id}-${c.sistema}.pdf`;
+export const MAX_LIVROS = 12;
+export const LIVRO_PRINCIPAL = 'jogador';
+type CampanhaLivro = { guild_id: string; sistema: string };
+export type Livro = { id: string; nome: string; tamanho: number; versao: number };
+export const idLivroValido = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id);
+export const arquivoLivro = (c: CampanhaLivro, id = LIVRO_PRINCIPAL) =>
+  id === LIVRO_PRINCIPAL ? `${PASTA_LIVROS}/${c.guild_id}-${c.sistema}.pdf` : `${PASTA_LIVROS}/${c.guild_id}-${c.sistema}--${id}.pdf`;
+const arquivoNomes = (c: CampanhaLivro) => `${PASTA_LIVROS}/${c.guild_id}-${c.sistema}.livros.json`;
+const nomePadrao = (c: CampanhaLivro, id: string) =>
+  id === LIVRO_PRINCIPAL ? (c.sistema === 'dh' ? 'Livro de regras' : 'Livro do Jogador') : id.replace(/-+/g, ' ').replace(/^./, (l) => l.toUpperCase());
 
-export function infoLivro(c: { guild_id: string; sistema: string }) {
+function lerNomes(c: CampanhaLivro): Record<string, string> {
   try {
-    const st = statSync(arquivoLivro(c));
+    const v = JSON.parse(readFileSync(arquivoNomes(c), 'utf8'));
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+/** Dá (ou tira, com nome vazio) o nome de um livro. */
+export function nomearLivro(c: CampanhaLivro, id: string, nome: string) {
+  const nomes = lerNomes(c);
+  if (nome) nomes[id] = nome;
+  else delete nomes[id];
+  mkdirSync(PASTA_LIVROS, { recursive: true });
+  writeFileSync(arquivoNomes(c), JSON.stringify(nomes));
+}
+/** Nome limpo para um livro (o que o mestre escreveu). */
+export const limparNomeLivro = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+/** Um id novo a partir do nome ("Livro dos Monstros" → "livro-dos-monstros", "livro-dos-monstros-2"...). */
+export function novoIdDeLivro(c: CampanhaLivro, nome: string) {
+  const base = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 34) || 'livro';
+  const usados = new Set(livrosDe(c).map((l) => l.id));
+  const raiz = base === LIVRO_PRINCIPAL ? 'livro-jogador' : base;
+  let id = raiz;
+  for (let n = 2; usados.has(id); n++) id = `${raiz}-${n}`;
+  return id;
+}
+
+export function infoLivro(c: CampanhaLivro, id = LIVRO_PRINCIPAL) {
+  if (!idLivroValido(id)) return null;
+  try {
+    const st = statSync(arquivoLivro(c, id));
     return st.isFile() && st.size > 0 ? { tamanho: st.size, versao: Math.floor(st.mtimeMs) } : null;
   } catch {
     return null;
   }
+}
+
+/** Os livros da mesa: o principal primeiro, depois os outros em ordem de nome. */
+export function livrosDe(c: CampanhaLivro): Livro[] {
+  const nomes = lerNomes(c), lista: Livro[] = [];
+  const principal = infoLivro(c);
+  if (principal) lista.push({ id: LIVRO_PRINCIPAL, nome: nomes[LIVRO_PRINCIPAL] || nomePadrao(c, LIVRO_PRINCIPAL), ...principal });
+  const prefixo = `${c.guild_id}-${c.sistema}--`;
+  let arquivos: string[] = [];
+  try { arquivos = readdirSync(PASTA_LIVROS); } catch {}
+  const outros: Livro[] = [];
+  for (const a of arquivos) {
+    if (!a.startsWith(prefixo) || !a.endsWith('.pdf')) continue;
+    const id = a.slice(prefixo.length, -4), info = id === LIVRO_PRINCIPAL ? null : infoLivro(c, id);
+    if (info) outros.push({ id, nome: nomes[id] || nomePadrao(c, id), ...info });
+  }
+  return [...lista, ...outros.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))];
 }
 
 /** Faixa pedida no cabeçalho Range ("bytes=ini-fim", "bytes=ini-" ou "bytes=-últimos"); null = o arquivo todo; 'invalida' = 416. */
@@ -108,14 +166,14 @@ export function faixaPedida(range: string | undefined, total: number): { ini: nu
 }
 
 /** Entrega o PDF em pedaços (Range): o leitor do navegador abre as páginas sem baixar o livro inteiro antes. */
-export function servirLivro(req: IncomingMessage, res: ServerResponse, c: { guild_id: string; sistema: string }) {
-  const info = infoLivro(c);
-  if (!info) return semArquivo(res, 'Esta mesa ainda não tem o livro de regras.');
+export function servirLivro(req: IncomingMessage, res: ServerResponse, c: CampanhaLivro, id = LIVRO_PRINCIPAL) {
+  const info = infoLivro(c, id);
+  if (!info) return semArquivo(res, id === LIVRO_PRINCIPAL ? 'Esta mesa ainda não tem o livro de regras.' : 'Esse livro não está mais na mesa.');
   const total = info.tamanho;
   const etag = `"${info.versao}-${total}"`;
   const base = {
     'Content-Type': 'application/pdf',
-    'Content-Disposition': `inline; filename="Livro-${c.sistema === 'dh' ? 'Daggerheart' : 'DnD'}.pdf"`,
+    'Content-Disposition': `inline; filename="Livro-${id !== LIVRO_PRINCIPAL ? id : c.sistema === 'dh' ? 'Daggerheart' : 'DnD'}.pdf"`,
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, max-age=86400',
     ETag: etag,
@@ -131,7 +189,7 @@ export function servirLivro(req: IncomingMessage, res: ServerResponse, c: { guil
   const { ini, fim } = faixa ?? { ini: 0, fim: total - 1 };
   res.writeHead(faixa ? 206 : 200, { ...base, 'Content-Length': fim - ini + 1, ...(faixa ? { 'Content-Range': `bytes ${ini}-${fim}/${total}` } : {}) });
   if (req.method === 'HEAD') return void res.end();
-  const leitura = createReadStream(arquivoLivro(c), { start: ini, end: fim });
+  const leitura = createReadStream(arquivoLivro(c, id), { start: ini, end: fim });
   leitura.on('error', () => res.destroy());
   res.on('close', () => leitura.destroy());
   leitura.pipe(res);

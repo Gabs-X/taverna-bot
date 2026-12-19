@@ -238,8 +238,13 @@ function desenharChat() {
         if (!catalogoCartas) carregarCatalogo().then(() => desenharChat()).catch(() => {});
         else { const ct = catalogoCartas.mapa.get(m.resultado.id); if (ct) { const mini = el('div', 'carta-pr carta-chat'); mini.append(desenhoCarta(ct)); mini.onclick = () => zoomCarta(ct, null); c.append(mini); } }
       }
-      const pg = /📖 Livro p\. (\d+)/.exec(m.texto);
-      if (pg && estado && estado.livro) { const b = el('button', 'btn sec link-livro', '📖 Abrir na página ' + pg[1]); b.onclick = () => abrirLivro(Number(pg[1])); c.append(b); }
+      // "📖 Livro p. N" é do livro principal; "📖 Livro dos Monstros p. N", do livro com esse nome.
+      const pg = /📖 (.+?) p\. (\d+)/.exec(m.texto);
+      const doLivro = pg && livrosDaMesa().find((x) => (pg[1] === 'Livro' ? x.principal : x.nome === pg[1]));
+      if (doLivro) {
+        const b = el('button', 'btn sec link-livro', '📖 Abrir ' + (doLivro.principal ? '' : doLivro.nome + ' ') + 'na página ' + pg[2]);
+        b.onclick = () => abrirLivro(Number(pg[2]), doLivro.id); c.append(b);
+      }
     }
     else if (m.resultado) c.append(desenharRolagem(m.resultado, m.texto, m.secreta));
     if (m.secreta) {

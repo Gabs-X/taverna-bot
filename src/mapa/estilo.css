@@ -1134,3 +1134,12 @@
   .musica-linha .info small { display: block; font-size: 11px; color: var(--mudo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .musica-linha .btn { padding: 5px 9px; flex: none; }
   .resultados-musica { margin-top: 4px; max-height: 320px; overflow: auto; border-radius: 10px; }
+
+  /* ---------- Livros da mesa (biblioteca) ---------- */
+  #ml-qual { display: block; margin: 2px 0 3px; max-width: 320px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(122, 82, 24, .55); background: rgba(255, 248, 230, .7);
+    color: #2b1a08; font: 600 13px var(--fonte-titulo, inherit); cursor: pointer; }
+  .livro-item { gap: 5px; }
+  .livro-item .info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .livro-item .info small { display: block; font-size: 11px; color: var(--mudo); }
+  .livro-item .btn { padding: 5px 8px; flex: none; }
+  #livro-novo { margin-top: 8px; }

@@ -14,8 +14,9 @@ import { dimensoesNevoa, gravarNevoa, lerNevoa, MAX_CASAS_NEVOA, nevoaToda, peca
 import { esquecerMesa, estadoDaMesa, lerMesa, registrarHistorico, tratarMesa, type Mesa } from './mapaMesa.ts';
 import { comecarTurno, tratarCombateDnd, type CtxCombate } from './mapaCombateDnd.ts';
 import {
-  apagarImagem, arquivoLivro, assinarArquivo, assinarCarta, cartaPublica, ENDERECO, gravarCorpo, imagemPublica, infoLivro, LIMITE_IMAGEM_PECA, LIMITE_LIVRO, PASTA,
-  PASTA_LIVROS, PORTA, salvarImagem, segredo, SEGURO, servirCarta, servirImagem, servirLivro, servirZipMine, temImagensDeCartas,
+  apagarImagem, arquivoLivro, assinarArquivo, assinarCarta, cartaPublica, ENDERECO, gravarCorpo, idLivroValido, imagemPublica, infoLivro, LIMITE_IMAGEM_PECA, LIMITE_LIVRO,
+  limparNomeLivro, LIVRO_PRINCIPAL, livrosDe, MAX_LIVROS, nomearLivro, novoIdDeLivro, PASTA, PASTA_LIVROS, PORTA, salvarImagem, segredo, SEGURO, servirCarta, servirImagem,
+  servirLivro, servirZipMine, temImagensDeCartas,
 } from './mapaArquivos.ts';
 export { faixaPedida, mapaPublico } from './mapaArquivos.ts';
 import { avisar as avisarTelas, campanhasAbertas, efeitosDesde, encerrarCampanha, estadoEmCache, invalidar, pulso as pulsoDa, registrarOuvinte, responderJson, transmitir, ultimoSeq, estaNoMapa } from './mapaTempoReal.ts';
@@ -479,9 +480,14 @@ async function montarEstado(c: Campanha, userId: string) {
       const h = handoutDe(c, m.handout_id);
       return h ? { ...h, para } : null;
     })(),
-    livro: (() => {
-      const l = infoLivro(c);
-      return l ? { tamanho: l.tamanho, url: `/api/m/${c.id}/livro?v=${l.versao}` } : null;
+    // Livros da mesa: o principal (Livro do Jogador) e os outros que o mestre pôs (Livro do Mestre, dos Monstros...).
+    // "livro" é o primeiro, para quem só olha se a mesa tem livro.
+    ...(() => {
+      const livros = livrosDe(c).map((l) => ({
+        id: l.id, nome: l.nome, tamanho: l.tamanho, principal: l.id === LIVRO_PRINCIPAL,
+        url: `/api/m/${c.id}/livro${l.id === LIVRO_PRINCIPAL ? '' : `/${l.id}`}?v=${l.versao}`,
+      }));
+      return { livros, livro: livros[0] ?? null };
     })(),
     // Mestre: todos, com quem recebeu cada um. Jogador: o histórico do que ele recebeu nesta campanha.
     handouts: souMestre
@@ -1173,7 +1179,11 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     if (origem && origem !== new URL(ENDERECO).origin && origem !== `http://${req.headers.host}`) return json(res, 403, { erro: 'Origem não permitida.' });
   }
 
-  if ((req.method === 'GET' || req.method === 'HEAD') && acao === 'livro') return servirLivro(req, res, c);
+  if ((req.method === 'GET' || req.method === 'HEAD') && (acao === 'livro' || acao.startsWith('livro/'))) {
+    const id = acao === 'livro' ? LIVRO_PRINCIPAL : acao.slice(6);
+    if (!idLivroValido(id)) return json(res, 404, { erro: 'Esse livro não existe.' });
+    return servirLivro(req, res, c, id);
+  }
 
   if (req.method === 'GET') {
     // Estado do cache (montado uma vez por mudança e por pessoa) e compactado: é a resposta mais pesada do mapa.
@@ -1693,9 +1703,23 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
     if (r) return json(res, r.status, r.corpo);
   }
 
+  // Envia um livro: o principal (cabeçalho X-Livro-Id "jogador"), um que já existe (substitui) ou um novo, com o nome
+  // em X-Livro-Nome (codificado como URI).
   if (acao === 'livro') {
     mkdirSync(PASTA_LIVROS, { recursive: true });
-    const destino = arquivoLivro(c), parcial = `${destino}.${process.pid}.parcial`;
+    let nome = '';
+    try { nome = limparNomeLivro(decodeURIComponent(String(req.headers['x-livro-nome'] ?? ''))); } catch {}
+    const pedido = String(req.headers['x-livro-id'] ?? '').trim();
+    const existentes = livrosDe(c);
+    let id: string;
+    if (pedido === LIVRO_PRINCIPAL || (!pedido && !existentes.length)) id = LIVRO_PRINCIPAL;
+    else if (pedido && existentes.some((l) => l.id === pedido)) id = pedido;
+    else {
+      if (!nome) return json(res, 400, { erro: 'Dê um nome ao livro (ex.: Livro dos Monstros).' });
+      if (existentes.length >= MAX_LIVROS) return json(res, 400, { erro: `A mesa já tem ${MAX_LIVROS} livros. Tire algum antes.` });
+      id = novoIdDeLivro(c, nome);
+    }
+    const destino = arquivoLivro(c, id), parcial = `${destino}.${process.pid}.parcial`;
     try {
       await gravarCorpo(req, parcial, LIMITE_LIVRO);
       const cabeca = Buffer.alloc(5), fd = openSync(parcial, 'r');
@@ -1710,13 +1734,28 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
         ? json(res, 413, { erro: `Livro grande demais para enviar pelo mapa (máximo ${LIMITE_LIVRO / 1024 / 1024} MB).` })
         : json(res, 415, { erro: 'Envie o livro em PDF.' });
     }
-    gravarChat(c, userId, await autorDe(c, userId), 'msg', '📖 O livro de regras chegou à mesa: abra pelo botão 📖 do mapa.', null, false, false);
+    if (nome) nomearLivro(c, id, nome);
+    const titulo = livrosDe(c).find((l) => l.id === id)?.nome ?? 'O livro';
+    gravarChat(c, userId, await autorDe(c, userId), 'msg', `📖 ${titulo} chegou à mesa: abra pelo botão 📖 do mapa.`, null, false, false);
+    avisar(c.id, 'estado');
+    return json(res, 200, { ok: true, id });
+  }
+
+  if (acao === 'livro/remover') {
+    const b = await lerJson<{ id?: string }>(req);
+    const id = String(b.id ?? LIVRO_PRINCIPAL);
+    if (!idLivroValido(id)) return json(res, 400, { erro: 'Livro inválido.' });
+    rmSync(arquivoLivro(c, id), { force: true });
+    if (id !== LIVRO_PRINCIPAL) nomearLivro(c, id, '');
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }
 
-  if (acao === 'livro/remover') {
-    rmSync(arquivoLivro(c), { force: true });
+  if (acao === 'livro/renomear') {
+    const b = await lerJson<{ id?: string; nome?: string }>(req);
+    const id = String(b.id ?? ''), nome = limparNomeLivro(b.nome);
+    if (!idLivroValido(id) || !infoLivro(c, id)) return json(res, 404, { erro: 'Esse livro não está mais na mesa.' });
+    nomearLivro(c, id, nome);
     avisar(c.id, 'estado');
     return json(res, 200, { ok: true });
   }

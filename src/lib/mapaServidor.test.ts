@@ -545,9 +545,35 @@ test('livro de regras: só o mestre envia, a mesa lê em pedaços (Range) e o me
   assert.equal(Buffer.from(await pedaco.arrayBuffer()).toString(), '%PDF-');
   assert.equal((await ler(J, 'bytes=999999-')).status, 416);
 
+  // Biblioteca: outros livros com nome, ao lado do principal.
+  const enviarLivro = (quem: string, cab: Record<string, string>, corpo = pdf) =>
+    fetch(`${base}/api/m/${campanha}/livro`, { method: 'POST', headers: { cookie: `mapa_sessao=${criarSessao(SEGREDO, quem)}`, 'Content-Type': 'application/pdf', ...cab }, body: corpo });
+  assert.equal((await enviarLivro(M, {})).status, 400); // já tem principal: o outro precisa de nome
+  const mm = await enviarLivro(M, { 'X-Livro-Nome': encodeURIComponent('Livro dos Monstros') });
+  assert.equal(mm.status, 200);
+  const idMonstros = ((await mm.json()) as { id: string }).id;
+  assert.equal(idMonstros, 'livro-dos-monstros');
+  let livros = (await estado(J)).livros;
+  assert.deepEqual(livros.map((l: any) => [l.id, l.nome, l.principal]), [['jogador', 'Livro de regras', true], ['livro-dos-monstros', 'Livro dos Monstros', false]]);
+  assert.equal((await estado(J)).livro.id, 'jogador');
+  const lerOutro = await fetch(`${base}${livros[1].url}`, { headers: { cookie: `mapa_sessao=${criarSessao(SEGREDO, J)}`, range: 'bytes=0-4' } });
+  assert.equal(lerOutro.status, 206);
+  assert.equal((await fetch(`${base}/api/m/${campanha}/livro/..%2F..%2Fsegredo`, { headers: { cookie: `mapa_sessao=${criarSessao(SEGREDO, J)}` } })).status, 404);
+  // Trocar o PDF de um livro que já está na mesa (pelo id) e renomear.
+  const maior = Buffer.concat([pdf, Buffer.alloc(100, 66)]);
+  assert.equal((await enviarLivro(M, { 'X-Livro-Id': idMonstros }, maior)).status, 200);
+  assert.equal((await chamar(J, 'livro/renomear', { id: idMonstros, nome: 'Bestiário' })).status, 403);
+  assert.equal((await chamar(M, 'livro/renomear', { id: idMonstros, nome: 'Manual dos Monstros' })).status, 200);
+  livros = (await estado(M)).livros;
+  assert.deepEqual([livros[1].nome, livros[1].tamanho], ['Manual dos Monstros', maior.length]);
+  // Tirar o principal deixa o outro; tirar o outro esvazia a mesa.
   assert.equal((await chamar(J, 'livro/remover', {})).status, 403);
   assert.equal((await chamar(M, 'livro/remover', {})).status, 200);
   assert.equal((await ler(J)).status, 404);
+  assert.deepEqual((await estado(J)).livros.map((l: any) => l.id), [idMonstros]);
+  assert.equal((await chamar(M, 'livro/remover', { id: idMonstros })).status, 200);
+  assert.deepEqual((await estado(J)).livros, []);
+  assert.equal((await estado(J)).livro, null);
 });
 
 test('cartas do Daggerheart: escolher pelo filtro da ficha, Carregamento e Cofre com Estresse, usar e descansar', async () => {
