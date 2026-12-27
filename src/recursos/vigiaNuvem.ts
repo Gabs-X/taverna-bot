@@ -69,8 +69,9 @@ async function trazerBackup() {
 }
 
 const PASTA_ARQUIVOS = `${PASTA_LOCAL}/arquivos`; // barra normal: o tar do Windows e o do Git aceitam
-// O banco vivo vai pelo backup diário; segredos, registros do bot e arquivos pela metade ficam de fora.
-const FILTRO_ARQUIVOS = "! -path './backups/*' ! -name '*.log' ! -name 'estado.json' ! -name 'supervisor.pid' ! -name 'taverna.db*' ! -name 'bardos.chave' ! -name '*.parcial'";
+// O banco vivo vai pelo backup diário; segredos, registros do bot, arquivos pela metade e o mapa do Minecraft (que
+// sai deste PC) ficam de fora.
+const FILTRO_ARQUIVOS = "! -path './backups/*' ! -path './mine/mapa*' ! -name '*.log' ! -name 'estado.json' ! -name 'supervisor.pid' ! -name 'taverna.db*' ! -name 'bardos.chave' ! -name '*.parcial'";
 
 /** Espelha aqui os arquivos da pasta dados da nuvem, trazendo só o que falta ou mudou (um tar pelo SSH). */
 export async function espelharArquivos() {
