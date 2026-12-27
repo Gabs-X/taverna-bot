@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { db } from '../db.ts';
 import { CARTA } from '../lib/cartasDH.ts';
 import { tipoImagem } from '../lib/mapa.ts';
-import { ZIP_VALIDO } from '../lib/mine.ts';
+import { arquivoDoMapa, ZIP_VALIDO } from '../lib/mine.ts';
 
 const semArquivo = (res: ServerResponse, erro: string) => {
   res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -74,6 +74,32 @@ export function servirZipMine(res: ServerResponse, arquivo: string) {
     'X-Content-Type-Options': 'nosniff',
   });
   createReadStream(caminho).pipe(res);
+}
+
+/** Mapa 3D do mundo (BlueMap): o PC de casa desenha e manda os arquivos prontos para dados/mine/mapa. */
+export function servirMapaMine(res: ServerResponse, caminho: string) {
+  // As posições dos jogadores não vão para a nuvem: o site recebe uma lista vazia.
+  const aoVivo = caminho.match(/^maps\/[^/]+\/live\/(players|markers)\.json$/);
+  if (aoVivo) {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return void res.end(aoVivo[1] === 'players' ? '{"players":[]}' : '{}');
+  }
+  const a = arquivoDoMapa(caminho);
+  const local = a && `dados/mine/mapa/${a.arquivo}`;
+  const st = local ? statSync(local, { throwIfNoEntry: false }) : undefined;
+  if (!a || !local || !st?.isFile()) {
+    // Pedaço que ainda não foi desenhado: o BlueMap espera 204.
+    if (/^maps\/[^/]+\/tiles\//.test(caminho)) return void res.writeHead(204).end();
+    return semArquivo(res, 'O mapa do Minecraft ainda não foi publicado.');
+  }
+  res.writeHead(200, {
+    'Content-Type': a.tipo,
+    'Content-Length': st.size,
+    ...(a.gzip ? { 'Content-Encoding': 'gzip' } : {}),
+    'Cache-Control': caminho.startsWith('assets/') ? 'public, max-age=86400' : 'public, max-age=300',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  createReadStream(local).on('error', () => res.destroy()).pipe(res);
 }
 
 // ---------- Livros da mesa (PDFs por servidor e sistema, consultados pelo mapa) ----------

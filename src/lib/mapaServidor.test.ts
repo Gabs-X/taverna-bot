@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import type { Client } from 'discord.js';
 
 // Servidor do mapa de verdade (HTTP numa porta livre), com banco isolado e um Discord de mentira.
@@ -773,4 +774,19 @@ test('NPC e inimigo com ficha completa (D&D): tipo, ficha no estado do mestre, a
   assert.equal(db.prepare('SELECT 1 FROM fichas WHERE user_id = ?').get(`cr:${trazido.id}`), undefined);
   assert.equal((await na(c2, M, 'npcs/apagar', { id: g.id })).status, 200);
   assert.equal((await na(c2, M, 'npcs/biblioteca')).corpo.lista.length, 0);
+});
+
+test('mapa do Minecraft: abre sem login, descompacta os pedaços e não entrega nada de fora da pasta', async () => {
+  mkdirSync('dados/mine/mapa/maps/world/tiles/0/x0', { recursive: true });
+  writeFileSync('dados/mine/mapa/index.html', '<h1>mapa</h1>');
+  writeFileSync('dados/mine/mapa/maps/world/tiles/0/x0/z0.prbm.gz', gzipSync('pedaço'));
+  writeFileSync('dados/mine/segredo.json', '{}');
+  const pedir = (c: string) => fetch(`${base}/mine/mapa${c}`);
+  assert.equal(await (await pedir('')).text(), '<h1>mapa</h1>');
+  assert.equal(await (await pedir('/maps/world/tiles/0/x0/z0.prbm')).text(), 'pedaço');
+  assert.equal((await pedir('/maps/world/tiles/0/x9/z9.prbm')).status, 204);
+  assert.deepEqual(await (await pedir('/maps/world/live/players.json')).json(), { players: [] });
+  assert.equal((await pedir('/%2e%2e/segredo.json')).status, 404);
+  assert.equal((await pedir('/..%2fsegredo.json')).status, 404);
+  assert.equal((await pedir('/maps')).status, 404);
 });

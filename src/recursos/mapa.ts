@@ -16,7 +16,7 @@ import { comecarTurno, tratarCombateDnd, type CtxCombate } from './mapaCombateDn
 import {
   apagarImagem, arquivoLivro, assinarArquivo, assinarCarta, cartaPublica, ENDERECO, gravarCorpo, idLivroValido, imagemPublica, infoLivro, LIMITE_IMAGEM_PECA, LIMITE_LIVRO,
   limparNomeLivro, LIVRO_PRINCIPAL, livrosDe, MAX_LIVROS, nomearLivro, novoIdDeLivro, PASTA, PASTA_LIVROS, PORTA, salvarImagem, segredo, SEGURO, servirCarta, servirImagem,
-  servirLivro, servirZipMine, temImagensDeCartas,
+  servirLivro, servirMapaMine, servirZipMine, temImagensDeCartas,
 } from './mapaArquivos.ts';
 export { faixaPedida, mapaPublico } from './mapaArquivos.ts';
 import { avisar as avisarTelas, campanhasAbertas, efeitosDesde, encerrarCampanha, estadoEmCache, invalidar, pulso as pulsoDa, registrarOuvinte, responderJson, transmitir, ultimoSeq, estaNoMapa } from './mapaTempoReal.ts';
@@ -1110,6 +1110,9 @@ async function tratar(req: IncomingMessage, res: ServerResponse) {
   // Mods extras do mundo de Minecraft (/mine modpack): aberto, são mods públicos; o nome muda a cada versão.
   const zipMine = rota.match(/^\/mine\/([a-z0-9-]+\.zip)$/);
   if (zipMine) return servirZipMine(res, zipMine[1]);
+  // Mapa 3D do mundo de Minecraft (/mine mapa): aberto para quem tiver o link.
+  if (rota === '/mine/mapa') return void res.writeHead(302, { Location: '/mine/mapa/' }).end();
+  if (rota.startsWith('/mine/mapa/') && req.method === 'GET') return servirMapaMine(res, rota.slice('/mine/mapa/'.length));
 
   // Imagem aberta para o Discord (foto do personagem e do NPC no webhook): só com a assinatura certa.
   const publica = rota.match(/^\/img\/([A-Za-z0-9._-]+)$/);

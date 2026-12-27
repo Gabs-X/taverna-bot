@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  arquivoDoMapa,
   comNick,
   deveDesligar,
   donoDoNick,
@@ -14,6 +15,7 @@ import {
   RCON_COMANDO,
   semNick,
   uuidOffline,
+  vaiParaNuvem,
   vazioDesdeAgora,
   versaoDosExtras,
   ZIP_VALIDO,
@@ -92,4 +94,16 @@ test('versão dos mods extras muda quando a lista muda e não depende da ordem',
   assert.notEqual(a, versaoDosExtras([{ nome: 'scc.jar', tamanho: 11 }, { nome: 'mobs.jar', tamanho: 5 }]));
   assert.match(nomeDoZip(a), ZIP_VALIDO);
   assert.doesNotMatch('../mods-extras-aaaaaaaa.zip', ZIP_VALIDO);
+});
+
+test('mapa 3D: só arquivos de dentro da pasta, com .gz quando o BlueMap guarda assim', () => {
+  assert.deepEqual(arquivoDoMapa(''), { arquivo: 'index.html', tipo: 'text/html; charset=utf-8', gzip: false });
+  assert.equal(arquivoDoMapa('maps/world/tiles/0/x-1/0/z-1/2.prbm')?.arquivo, 'maps/world/tiles/0/x-1/0/z-1/2.prbm.gz');
+  assert.equal(arquivoDoMapa('maps/world/textures.json')?.gzip, true);
+  assert.equal(arquivoDoMapa('maps/world/settings.json')?.gzip, false);
+  for (const ruim of ['../.env', 'maps/../../../.env', '/etc/passwd', 'maps//x.png', '.env', 'sql.php', 'a\\b.png', 'maps/%2e%2e/x.png']) assert.equal(arquivoDoMapa(ruim), null, ruim);
+  assert.equal(vaiParaNuvem('maps/world/live/players.json'), false);
+  assert.equal(vaiParaNuvem('maps/world/rstate/x0'), false);
+  assert.equal(vaiParaNuvem('sql.php'), false);
+  assert.equal(vaiParaNuvem('maps/world/tiles/1/x0/z0.png'), true);
 });

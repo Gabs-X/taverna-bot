@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
+import { readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   ActionRowBuilder,
@@ -33,6 +34,7 @@ import {
   RCON_LOGIN,
   semCores,
   semNick,
+  vaiParaNuvem,
   vazioDesdeAgora,
   versaoDosExtras,
   type EntradaWhitelist,
@@ -49,6 +51,7 @@ import { destino, opcoesSsh, rodar } from './vigiaNuvem.ts';
 // - Desliga sozinho depois de 15 min sem ninguém (menos durante a pré-geração do mapa pelo Chunky).
 // - Quem sai do subgrupo sai da whitelist (conferido a cada 10 min).
 // - Mods extras (pasta mods-extras do servidor): o zip vai para a Oracle e o link sai pelo endereço do mapa.
+// - Mapa 3D (BlueMap): o PC desenha e manda os arquivos para a Oracle a cada 30 min e quando o mundo desliga (/mine mapa).
 // Configuração no .env de casa: MINE_PASTA (pasta do servidor), MINE_ENDERECO (endereço do playit) e, opcional,
 // MINE_GRUPO (nome do subgrupo, padrão "Minecraft"). A senha do RCON é lida do server.properties.
 
@@ -291,6 +294,84 @@ async function linkDosExtras(): Promise<{ obrigatorio?: string; opcional?: strin
   return { obrigatorio: link(obrigatorio), opcional: link(opcional) };
 }
 
+// ---------- Mapa 3D (BlueMap) na Oracle ----------
+
+const ARQUIVO_MAPA = 'dados/mine-mapa.json';
+const LISTA_MAPA = 'dados/mine-mapa-lista.txt';
+const MAPA_A_CADA = 30 * 60_000;
+let mandandoMapa = false;
+let ultimaTentativaMapa = 0;
+
+/** Manda para a Oracle o que mudou no mapa desde a última vez (tudo, se o mapa foi recriado). */
+async function mandarMapa() {
+  const web = join(PASTA!, 'bluemap', 'web');
+  if (!destino || mandandoMapa || !existsSync(join(web, 'settings.json'))) return;
+  mandandoMapa = true;
+  ultimaTentativaMapa = Date.now();
+  try {
+    let salvo: { mapa?: number; ate?: number } = {};
+    try {
+      salvo = JSON.parse(readFileSync(ARQUIVO_MAPA, 'utf8'));
+    } catch {}
+    const inicio = Date.now();
+    const mapa = Math.round(statSync(web).birthtimeMs);
+    const tudo = salvo.mapa !== mapa;
+    const desde = tudo ? 0 : (salvo.ate ?? 0) - 60_000;
+    const lista: string[] = [];
+    const andar = async (sub: string): Promise<void> => {
+      for (const e of await readdir(join(web, sub), { withFileTypes: true })) {
+        const c = sub ? `${sub}/${e.name}` : e.name;
+        if (!vaiParaNuvem(c)) continue;
+        if (e.isDirectory()) await andar(c);
+        else if (!desde || (await stat(join(web, c)).catch(() => null))?.mtimeMs! >= desde) lista.push(c);
+      }
+    };
+    await andar('');
+    if (lista.length) {
+      writeFileSync(LISTA_MAPA, lista.join('\n'));
+      // O mapa inteiro chega numa pasta à parte e só entra no ar completo.
+      const remoto = tudo
+        ? `mkdir -p ${REMOTO} && cd ${REMOTO} && rm -rf mapa.novo && mkdir mapa.novo && tar -xf - -C mapa.novo && rm -rf mapa.velho && { [ ! -d mapa ] || mv mapa mapa.velho; } && mv mapa.novo mapa && rm -rf mapa.velho`
+        : `tar -xf - -C ${REMOTO}/mapa`;
+      await new Promise<void>((ok, falha) => {
+        const tar = spawn(TAR, ['-c', '-f', '-', '-C', web, '-T', LISTA_MAPA], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+        const ssh = spawn('ssh', [...opcoesSsh, '-o', 'ServerAliveInterval=30', destino!, `set -o pipefail; ${remoto}`], { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] });
+        const parar = (e: Error) => {
+          clearTimeout(tempo);
+          tar.kill();
+          ssh.kill();
+          falha(e);
+        };
+        const tempo = setTimeout(() => parar(new Error('demorou demais')), 3 * 60 * 60_000);
+        tar.on('error', parar);
+        ssh.on('error', parar);
+        ssh.stdin.on('error', () => {});
+        // O tar avisa (sai com 1) quando o BlueMap troca um arquivo no meio: esse vai na próxima vez.
+        tar.stdout.pipe(ssh.stdin);
+        ssh.on('close', (c) => (clearTimeout(tempo), c === 0 ? ok() : falha(new Error(`ssh saiu com ${c}`))));
+      });
+    }
+    writeFileSync(ARQUIVO_MAPA, JSON.stringify({ mapa, ate: inicio }));
+    console.log(`🗺️ [mine] mapa na Oracle: ${lista.length} arquivos (${tudo ? 'inteiro' : 'só o que mudou'}).`);
+  } finally {
+    mandandoMapa = false;
+  }
+}
+
+async function acaoMapa(): Promise<Resposta> {
+  try {
+    if (!destino) throw new Error('sem NUVEM_SSH no .env');
+    const url = (await rodar('ssh', [...opcoesSsh, destino, "grep -oP '^MAPA_URL=\\K.*' taverna-bot/.env"])).trim().replace(/\/+$/, '');
+    if (!url.startsWith('https://')) throw new Error('sem endereço público (MAPA_URL)');
+    const r = await fetch(`${url}/mine/mapa/settings.json`, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return { content: '🗺️ O mapa ainda não foi publicado. Tente de novo mais tarde.' };
+    return { content: `🗺️ **Mapa do mundo:** ${url}/mine/mapa/\nAbre até com o mundo desligado e se atualiza a cada meia hora de jogo. O endereço pode mudar: se parar de abrir, peça de novo aqui.` };
+  } catch (e) {
+    console.error('[mine] mapa:', e);
+    return { content: '⚠️ Não consegui pegar o endereço do mapa agora. Tente de novo daqui a pouco.' };
+  }
+}
+
 // ---------- Painel e mensagens ----------
 
 function linhaDoEstado(s: Situacao) {
@@ -424,6 +505,7 @@ export const mine: Comando = {
     )
     .addSubcommand((s) => s.setName('sair').setDescription('Tira seu nick da whitelist'))
     .addSubcommand((s) => s.setName('lista').setDescription('Quem está cadastrado'))
+    .addSubcommand((s) => s.setName('mapa').setDescription('Link do mapa 3D do mundo, para ver no navegador'))
     .addSubcommand((s) => s.setName('modpack').setDescription('Como instalar o modpack e os mods extras'))
     .addSubcommand((s) =>
       s
@@ -450,6 +532,10 @@ export const mine: Comando = {
       case 'desligar': {
         await i.deferReply({ flags: MessageFlags.Ephemeral });
         return i.editReply(sub === 'ligar' ? await acaoLigar(m) : await acaoDesligar(m));
+      }
+      case 'mapa': {
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        return i.editReply(await acaoMapa());
       }
       case 'modpack': {
         await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -570,6 +656,11 @@ async function aCadaMinuto(client: Client) {
       ligandoDesde = null;
       await canal?.send('⚠️ O mundo não conseguiu ligar. Avise o admin (log em `logs/console-bot.log`).').catch(() => {});
     }
+  }
+  // Mapa: com o mundo ligado, de meia em meia hora (menos na pré-geração); ao desligar, manda o que faltou.
+  const acabouDeDesligar = !s.ligado && !!ultimaSituacao?.ligado;
+  if (acabouDeDesligar || (s.ligado && s.pregerando === undefined && Date.now() - ultimaTentativaMapa > MAPA_A_CADA)) {
+    void mandarMapa().catch((e) => console.error('[mine] mapa na Oracle:', (e as Error).message));
   }
   manterAcordado(s.ligado || ligando());
   ultimaSituacao = s;

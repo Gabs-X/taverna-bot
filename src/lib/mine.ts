@@ -126,3 +126,23 @@ export function versaoDosExtras(jars: { nome: string; tamanho: number }[]): stri
 }
 export const nomeDoZip = (versao: string) => `mods-extras-${versao}.zip`;
 export const ZIP_VALIDO = /^mods-extras-[a-f0-9]{8}\.zip$/;
+
+/**
+ * Onde está (e de que tipo é) um arquivo do BlueMap pedido pelo site; null se o caminho não é de arquivo do mapa.
+ * O BlueMap guarda modelos e texturas em .gz e pede sem o .gz.
+ */
+export function arquivoDoMapa(caminho: string): { arquivo: string; tipo: string; gzip: boolean } | null {
+  const c = caminho || 'index.html';
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/.test(c)) return null;
+  const tipo = TIPOS_DO_MAPA[c.slice(c.lastIndexOf('.') + 1)];
+  if (!tipo) return null;
+  const gzip = c.endsWith('.prbm') || c.endsWith('/textures.json');
+  return { arquivo: gzip ? `${c}.gz` : c, tipo, gzip };
+}
+const TIPOS_DO_MAPA: Record<string, string> = {
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8',
+  conf: 'text/plain; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', ico: 'image/x-icon',
+  prbm: 'application/octet-stream', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf',
+};
+/** O que vai para a nuvem: sem as posições dos jogadores (live), o estado interno do desenho (rstate) e o sql.php. */
+export const vaiParaNuvem = (caminho: string) => !/^maps\/[^/]+\/(live|rstate)(\/|$)/.test(caminho) && !caminho.endsWith('.php');
