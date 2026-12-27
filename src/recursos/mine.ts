@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -326,6 +326,29 @@ const botoes = () =>
     new ButtonBuilder().setCustomId('mine:modpack').setLabel('Modpack').setEmoji('📦').setStyle(ButtonStyle.Primary),
   );
 
+/**
+ * Kit do modpack: o .rar com o tutorial e os arquivos de importar, em modpack/ na pasta do servidor ("kit" no
+ * .manifest.json). Vai anexado na resposta; packs sem kit seguem com o passo a passo do launcher.
+ */
+const KIT_NO_MAXIMO = 10 * 1024 * 1024; // limite de anexo do Discord sem Nitro
+function kitDoPack(): string | undefined {
+  try {
+    const { kit } = JSON.parse(readFileSync(join(PASTA!, '.manifest.json'), 'utf8')) as { kit?: string };
+    const caminho = kit ? join(PASTA!, 'modpack', basename(kit)) : undefined;
+    return caminho && statSync(caminho).size <= KIT_NO_MAXIMO ? caminho : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const textoDoKit = () =>
+  [
+    `📦 **${versaoDoPack()}**`,
+    '1. Baixe o arquivo anexado e extraia para uma pasta.',
+    '2. Abra o **LEIA-ME.txt**: ele ensina a instalar em qualquer launcher, no PC bom (**Completo**) ou fraco (**Leve**).',
+    `3. Cadastre o nick com \`/mine entrar\` e entre em \`${ENDERECO}\`.`,
+  ].join('\n');
+
 function textoDoModpack(links: { obrigatorio?: string; opcional?: string }, erro?: string) {
   const opcional = links.opcional
     ? [`   ➕ **Opcionais** (só no seu PC: FPS, sons e conforto; jogue na \`mods\` os que quiser): ${links.opcional}`]
@@ -350,7 +373,7 @@ function textoDoModpack(links: { obrigatorio?: string; opcional?: string }, erro
 
 // ---------- Ações (comando e botões usam as mesmas) ----------
 
-type Resposta = { content?: string; embeds?: EmbedBuilder[] };
+type Resposta = { content?: string; embeds?: EmbedBuilder[]; files?: string[] };
 
 async function acaoLigar(m: GuildMember): Promise<Resposta> {
   if (!podeJogar(m)) return { content: `Só quem está no grupo **${GRUPO_MINE}** liga o mundo.` };
@@ -374,6 +397,8 @@ async function acaoDesligar(m: GuildMember): Promise<Resposta> {
 }
 
 async function acaoModpack(): Promise<Resposta> {
+  const kit = kitDoPack();
+  if (kit) return { content: textoDoKit(), files: [kit] };
   try {
     return { content: textoDoModpack(await linkDosExtras()) };
   } catch (e) {
