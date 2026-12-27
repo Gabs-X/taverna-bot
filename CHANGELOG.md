@@ -1,5 +1,15 @@
 # Novidades do Taverneiro
 
+## v1.23.0 (27/12/2026)
+
+- 🗺️ **Mapa 3D do Minecraft**: o /mine mapa mostra um link para passear pelo mundo no navegador, até com o servidor desligado.
+- 📦 **Modpack para qualquer launcher**: o /mine modpack agora manda o arquivo com o tutorial de instalação junto.
+- 🎵 **Música integrada à mesa**: todo mundo vê o que está tocando no topo do mapa, com a fila e o andamento. A trilha acompanha a cena e o combate e volta sozinha depois de uma música pedida.
+- 🔎 **Pedido de música melhor**: o seu pedido aparece para o mestre com nome, canal, duração e capa, e ele toca exatamente aquela. Links do YouTube funcionam em qualquer formato.
+- 🔀 **Troca de música sem silêncio**: mudar de uma trilha para outra não deixa mais a call muda, também no /ambiente.
+- 📚 **Vários livros na mesa**: além do livro principal, o mestre pode pôr outros, e cada um troca de livro dentro do leitor 📖. Cada livro tem os próprios marcadores.
+- 📺 **/tela mais firme**: se a sua call cair por um instante, o aviso e o botão Assistir continuam lá. E se você trocar de call, o aviso vai junto.
+
 ## v1.22.0 (12/12/2026)
 
 - 🖼️ **Handouts só para quem o mestre escolher**: o mestre pode mostrar uma imagem para a mesa toda ou só para alguns jogadores. Quem não foi escolhido não vê nada.
