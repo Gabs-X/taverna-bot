@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
   arquivoDoMapa,
   comNick,
-  deveDesligar,
   donoDoNick,
   lerChunky,
   lerLista,
@@ -16,7 +15,6 @@ import {
   semNick,
   uuidOffline,
   vaiParaNuvem,
-  vazioDesdeAgora,
   versaoDosExtras,
   ZIP_VALIDO,
 } from './mine.ts';
@@ -65,27 +63,6 @@ test('lê a lista de jogadores, o TPS e o Chunky', () => {
   assert.equal(lerTps('nada'), undefined);
   assert.deepEqual(lerChunky('[Chunky] Task running for minecraft:overworld. Processed: 1490 chunks (1,30%), ETA: 1:23:25'), { rodando: true, porcento: 1.3 });
   assert.deepEqual(lerChunky('[Chunky] No tasks running.'), { rodando: false });
-});
-
-test('desliga sozinho só depois de 15 min vazio e fora da pré-geração', () => {
-  const agora = 1_000_000_000;
-  assert.equal(deveDesligar({ vazioDesde: null, agora, pregerando: false }), false);
-  assert.equal(deveDesligar({ vazioDesde: agora - 14 * 60_000, agora, pregerando: false }), false);
-  assert.equal(deveDesligar({ vazioDesde: agora - 15 * 60_000, agora, pregerando: false }), true);
-  assert.equal(deveDesligar({ vazioDesde: agora - 60 * 60_000, agora, pregerando: true }), false);
-});
-
-test('a contagem do vazio recomeça quando a pré-geração acaba', () => {
-  const agora = 1_000_000_000;
-  // Pré-gerando há horas sem ninguém: não conta.
-  assert.equal(vazioDesdeAgora({ vazioDesde: agora - 3_600_000, online: 0, pregerando: true, agora }), null);
-  // Acabou a pré-geração: começa agora, então não desliga no mesmo minuto.
-  const desde = vazioDesdeAgora({ vazioDesde: null, online: 0, pregerando: false, agora });
-  assert.equal(desde, agora);
-  assert.equal(deveDesligar({ vazioDesde: desde, agora, pregerando: false }), false);
-  // Continua vazio: mantém o começo; entrou alguém: zera.
-  assert.equal(vazioDesdeAgora({ vazioDesde: desde, online: 0, pregerando: false, agora: agora + 60_000 }), agora);
-  assert.equal(vazioDesdeAgora({ vazioDesde: desde, online: 1, pregerando: false, agora: agora + 60_000 }), null);
 });
 
 test('versão dos mods extras muda quando a lista muda e não depende da ordem', () => {

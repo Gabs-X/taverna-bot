@@ -1,5 +1,5 @@
 // Regras do mundo de Minecraft da galera que não dependem do Discord nem do servidor ligado:
-// protocolo RCON, leitura das respostas do console, whitelist do modo pirata e a hora de desligar sozinho.
+// protocolo RCON, leitura das respostas do console e whitelist do modo pirata.
 import { createHash } from 'node:crypto';
 
 /** Nome do subgrupo de quem joga (o canal de texto dele é onde o /mine funciona). */
@@ -95,23 +95,6 @@ export function lerChunky(texto: string): { rodando: boolean; porcento?: number 
   const t = semCores(texto);
   const m = t.match(/Task running[^\n]*?\(([\d.,]+)%\)/i);
   return m ? { rodando: true, porcento: Number(m[1].replace(',', '.')) } : { rodando: false };
-}
-
-// ---------- Desligar sozinho ----------
-
-export const DESLIGAR_VAZIO_MS = 15 * 60_000;
-
-/**
- * Desde quando o mundo está "vazio" para contar os 15 min: com gente jogando ou com a pré-geração do mapa rodando
- * não conta; quando a pré-geração acaba, a contagem começa do zero (não desliga no mesmo minuto em que ela termina).
- */
-export const vazioDesdeAgora = (p: { vazioDesde: number | null; online: number; pregerando: boolean; agora: number }) =>
-  p.online > 0 || p.pregerando ? null : (p.vazioDesde ?? p.agora);
-
-/** Desliga quando está vazio há o tempo todo e não tem pré-geração de mapa rodando. */
-export function deveDesligar(p: { vazioDesde: number | null; agora: number; pregerando: boolean; limiteMs?: number }): boolean {
-  if (p.pregerando || p.vazioDesde === null) return false;
-  return p.agora - p.vazioDesde >= (p.limiteMs ?? DESLIGAR_VAZIO_MS);
 }
 
 // ---------- Pacote de mods extras ----------

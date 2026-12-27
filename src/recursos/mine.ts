@@ -20,7 +20,6 @@ import {
 import { nomeTextoGrupo } from '../lib/grupos.ts';
 import {
   comNick,
-  deveDesligar,
   donoDoNick,
   GRUPO_MINE,
   lerChunky,
@@ -35,7 +34,6 @@ import {
   semCores,
   semNick,
   vaiParaNuvem,
-  vazioDesdeAgora,
   versaoDosExtras,
   type EntradaWhitelist,
 } from '../lib/mine.ts';
@@ -48,7 +46,7 @@ import { destino, opcoesSsh, rodar } from './vigiaNuvem.ts';
 // aberto para a internet), liga pelo run.bat e desliga pelo "stop". Quem joga é quem está no subgrupo do Minecraft.
 // - /mine status · ligar · desligar · entrar (cadastra o nick na whitelist) · sair · lista · modpack; staff: remover, painel.
 // - Painel fixo no canal do subgrupo, atualizado a cada minuto, com botões de ligar/desligar/modpack.
-// - Desliga sozinho depois de 15 min sem ninguém (menos durante a pré-geração do mapa pelo Chunky).
+// - Só desliga quando alguém manda: vazio, ele continua ligado.
 // - Quem sai do subgrupo sai da whitelist (conferido a cada 10 min).
 // - Mods extras (pasta mods-extras do servidor): o zip vai para a Oracle e o link sai pelo endereço do mapa.
 // - Mapa 3D (BlueMap): o PC desenha e manda os arquivos para a Oracle a cada 30 min e quando o mundo desliga (/mine mapa).
@@ -133,7 +131,6 @@ function rcon(...comandos: string[]): Promise<string[]> {
 
 let ligandoDesde: number | null = null;
 let desligandoDesde: number | null = null;
-let vazioDesde: number | null = null;
 
 export async function situacao(): Promise<Situacao> {
   try {
@@ -156,7 +153,6 @@ function ligar() {
   p.unref();
   ligandoDesde = Date.now();
   desligandoDesde = null;
-  vazioDesde = null;
 }
 
 async function desligar() {
@@ -390,7 +386,6 @@ function embedDoMundo(s: Situacao) {
     linhas.push(`👥 Jogando: **${s.online}/${s.max}**${s.nomes.length ? ` · ${s.nomes.join(', ')}` : ''}`);
     if (s.tps !== undefined) linhas.push(`⏱️ TPS: **${s.tps.toFixed(1)}**/20${s.tps < 15 ? ' (com lag)' : ''}`);
     if (s.pregerando !== undefined) linhas.push(`🗺️ Pré-gerando o mapa: **${s.pregerando.toFixed(1)}%**`);
-    else if (s.online === 0 && vazioDesde) linhas.push(`💤 Vazio: desliga sozinho <t:${Math.round((vazioDesde + 15 * 60_000) / 1000)}:R>`);
   }
   return new EmbedBuilder()
     .setColor(s.ligado ? 0x3ba55d : ligando() ? 0xfaa61a : 0x747f8d)
@@ -471,7 +466,7 @@ async function acaoDesligar(m: GuildMember): Promise<Resposta> {
   const s = await situacao();
   if (!s.ligado) return { content: '🔴 O mundo já está desligado.' };
   if (s.pregerando !== undefined && !ehStaff(m.guild, m.id)) return { content: '🗺️ O mapa está sendo pré-gerado; só a staff desliga agora.' };
-  if (s.online > 0 && !ehStaff(m.guild, m.id)) return { content: `👥 Tem gente jogando (${s.nomes.join(', ')}). Ele desliga sozinho 15 min depois que todo mundo sair.` };
+  if (s.online > 0 && !ehStaff(m.guild, m.id)) return { content: `👥 Tem gente jogando (${s.nomes.join(', ')}). Espere todo mundo sair para desligar.` };
   await desligar();
   await avisarNoCanal(m.guild, `🔴 ${m} desligou o mundo.`);
   return { content: '🔴 Desligando (o mundo é salvo antes).' };
@@ -605,7 +600,7 @@ export const botaoMine: HandlerBotao = {
   },
 };
 
-// ---------- Rotinas: painel, desligar sozinho, quem saiu do grupo ----------
+// ---------- Rotinas: painel, mapa, quem saiu do grupo ----------
 
 function canalDoMine(client: Client): TextChannel | undefined {
   const d = lerDados();
@@ -643,15 +638,9 @@ async function aCadaMinuto(client: Client) {
   if (s.ligado) {
     if (ligandoDesde || (ultimaSituacao && !ultimaSituacao.ligado)) await canal?.send(`🟢 O mundo está **ligado**! Entre em \`${ENDERECO}\`.`).catch(() => {});
     ligandoDesde = null;
-    vazioDesde = vazioDesdeAgora({ vazioDesde, online: s.online, pregerando: s.pregerando !== undefined, agora: Date.now() });
-    if (!desligandoDesde && deveDesligar({ vazioDesde, agora: Date.now(), pregerando: s.pregerando !== undefined })) {
-      await desligar();
-      await canal?.send('💤 O mundo ficou 15 minutos vazio e **desligou sozinho**. Para voltar: `/mine ligar` ou o botão do painel.').catch(() => {});
-    }
   } else {
     if (ultimaSituacao?.ligado && !desligandoDesde) await canal?.send('⚠️ O mundo **caiu** (desligou sem ninguém mandar). Tente `/mine ligar`; se cair de novo, avise o admin.').catch(() => {});
     desligandoDesde = null;
-    vazioDesde = null;
     if (ligandoDesde && !ligando()) {
       ligandoDesde = null;
       await canal?.send('⚠️ O mundo não conseguiu ligar. Avise o admin (log em `logs/console-bot.log`).').catch(() => {});
