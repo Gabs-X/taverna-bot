@@ -1,5 +1,9 @@
 # Novidades do Taverneiro
 
+## v1.23.1 (01/01/2027)
+
+- ⛏️ **Mundo do Minecraft sempre ligado**: ele não desliga mais sozinho quando fica vazio. Só desliga quando alguém usar o /mine desligar.
+
 ## v1.23.0 (27/12/2026)
 
 - 🗺️ **Mapa 3D do Minecraft**: o /mine mapa mostra um link para passear pelo mundo no navegador, até com o servidor desligado.
